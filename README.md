@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/cover-hd.png" alt="HyperMedia, a native Windows media player, showing its OLED photo library" width="100%" />
+  <img src="docs/assets/cover-readable.png" alt="HyperMedia, a native Windows media player, showing its OLED photo library" width="100%" />
   <h1>HyperMedia</h1>
   <p><b>A lightweight media player for Windows.</b><br>
   Music, videos and photos in a single native app, built in Rust.</p>
@@ -7,10 +7,9 @@
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>Windows Media Player: 251 MiB</sub></td>
-    <td align="center" width="25%"><h3>0.53 s</h3>to first visible video frame<br><sub>Screenbox: 0.62 s</sub></td>
-    <td align="center" width="25%"><h3>34 MiB</h3>RAM during audio playback<br><sub>Earlier HyperMedia: about 82 MiB</sub></td>
-    <td align="center" width="25%"><h3>25 MiB</h3>private RAM while idle<br><sub>Empty library, no media playing</sub></td>
+    <td align="center" width="33%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>Windows Media Player: 251 MiB</sub></td>
+    <td align="center" width="33%"><h3>0.53 s</h3>to first visible video frame<br><sub>Screenbox: 0.62 s</sub></td>
+    <td align="center" width="33%"><h3>25 MiB</h3>private RAM while idle<br><sub>Empty library, no media playing</sub></td>
   </tr>
 </table>
 
@@ -39,17 +38,19 @@
 
 ## A closer look
 
-<p align="center"><img src="docs/assets/gallery-1080p.png" alt="HyperMedia photo library in OLED black, displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
+<p align="center"><img src="docs/assets/gallery-readable.png" alt="HyperMedia photo library in OLED black, displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
 
-<sub>Image library · OLED theme · Actual 1920 × 1080 app capture.</sub>
+<sub>Image library · OLED theme · <a href="docs/assets/gallery-1080p.png">Full-resolution capture</a>.</sub>
 
-<p align="center"><img src="docs/assets/photo-viewer-1080p.png" alt="HyperMedia photo viewer with native zoom and rotation controls" width="100%"></p>
+<p align="center"><img src="docs/assets/photo-viewer-readable.png" alt="HyperMedia photo viewer with native zoom and rotation controls" width="100%"></p>
 
-<sub>Photo viewer · actual 1920 × 1080 app capture. Zoom, rotate and browse without leaving the library. <a href="docs/assets/credits.md">Screenshot media credits</a>.</sub>
+<sub>Photo viewer · <a href="docs/assets/photo-viewer-1080p.png">Full-resolution capture</a>. Zoom, rotate and browse without leaving the library. <a href="docs/assets/credits.md">Screenshot media credits</a>.</sub>
 
 ## Playback performance
 
-<img alt="RAM and first visible frame time in 1080p60 HEVC playback" src="docs/assets/playback-benchmarks-hd.png" width="100%">
+<img alt="RAM used by four players during 1080p60 video playback" src="docs/assets/ram-comparison-readable.png" width="100%">
+
+<img alt="Time to first visible video frame" src="docs/assets/startup-comparison-readable.png" width="100%">
 
 <sub>1080p60 HEVC Main 10, Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM. Three valid runs per player (Media Player: two). Local stable development executable, December 24, 2026. Results vary with the file, system, window size and decoder. This is a limited playback comparison, not an overall performance ranking.</sub>
 
@@ -59,7 +60,7 @@
 - Real playback of the same local test video, with motion or playback progress verified.
 - Isolated, serial runs, with matched hardware and similar window dimensions.
 - RAM is the mean resident working set. First visible frame time is the median of three successful pixel-verified runs, rounded; VLC and Windows Media Player lacked comparable first-frame timing and are not assigned a value.
-- The audio headline is from a separate matched full-player test. Idle memory is private working-set RAM from an empty-library test on an earlier local stable build.
+- Idle memory is private working-set RAM from an empty-library test on an earlier local stable build.
 - See the [benchmark notes](docs/benchmarks.md) for exact build identities, other measurements, and limitations.
 
 </details>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="680" viewBox="0 0 1200 566.667" role="img" aria-labelledby="title desc">
+<title id="title">RAM during 1080p60 HEVC playback</title><desc id="desc">HyperMedia 114 MiB, VLC 173, Screenbox 235, Windows Media Player 251, lower is better.</desc>
+<rect width="1200" height="566.667" rx="20" fill="#101014"/>
+<g font-family="Segoe UI,Arial,sans-serif">
+<text x="38" y="52" font-size="31" font-weight="700" fill="#fff">RAM during 1080p60 video playback</text>
+<text x="38" y="84" font-size="21" fill="#bbb8bd">HEVC Main 10 · MiB · lower is better</text>
+<text x='38' y='140' font-size='25' fill='#ffab78'>HyperMedia</text><text x='1162' y='140' font-size='26' fill='#fff' text-anchor='end'>114 MiB</text><rect x='38' y='155' width='1124' height='17' rx='8' fill='#35343a'/><rect x='38' y='155' width='474.58' height='17' rx='8' fill='#ff873e'/>
+<text x='38' y='232' font-size='25' fill='#d2cfd4'>VLC</text><text x='1162' y='232' font-size='26' fill='#fff' text-anchor='end'>173 MiB</text><rect x='38' y='247' width='1124' height='17' rx='8' fill='#35343a'/><rect x='38' y='247' width='720.19' height='17' rx='8' fill='#87858f'/>
+<text x='38' y='324' font-size='25' fill='#d2cfd4'>Screenbox</text><text x='1162' y='324' font-size='26' fill='#fff' text-anchor='end'>235 MiB</text><rect x='38' y='339' width='1124' height='17' rx='8' fill='#35343a'/><rect x='38' y='339' width='978.3' height='17' rx='8' fill='#87858f'/>
+<text x='38' y='416' font-size='25' fill='#d2cfd4'>Windows Media Player</text><text x='1162' y='416' font-size='26' fill='#fff' text-anchor='end'>251 MiB</text><rect x='38' y='431' width='1124' height='17' rx='8' fill='#35343a'/><rect x='38' y='431' width='1044.9' height='17' rx='8' fill='#87858f'/>
+
+<text x="38" y="531" font-size="19" fill="#bbb8bd">Windows 11 · Ryzen 7 7800X3D · RTX 4070 SUPER · 32 GB RAM</text>
+</g></svg>
