@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/source-MIT-596a72?style=flat-square" alt="MIT source"></a>
 </p>
 
-> **Early public development.** HyperMedia is being prepared as a standalone Windows player and a potential community add-on for RustyFiles. It is not currently listed in the official add-on catalog. ARM64 and public CI builds remain experimental until verified.
+> **Early public development.** Windows x64 and ARM64 public builds are being validated.
 
 ## A media player that feels at home
 
@@ -17,7 +17,6 @@
 - **Video** — native and software decoding paths, playback controls, subtitles, frame stepping and hardware acceleration on supported configurations.
 - **Images** — view common and advanced image formats, animated pictures and metadata; convert supported formats locally.
 - **Designed for low overhead** — limited playback caches, on-demand media views, no browser renderer for the main interface, optional support downloaded only when requested.
-- **One app, two experiences** — the goal is a standalone HyperMedia theme and a RustyFiles add-on that inherits the host's appearance. These modes are being integrated and tested.
 
 ## Downloads and compatibility
 
@@ -37,13 +36,14 @@ HyperMedia uses Rust and native Windows/GPUI rendering. On Windows, install the 
 cargo build --locked --release -p rf-app --bin directlook
 ```
 
-The current workspace retains shared RustyFiles-derived crates and historical internal binary names. A separate add-on ZIP will use `hypermedia.exe` at its root, following the [official add-on requirements](https://github.com/gelenmedya/rustyfiles/blob/main/docs/addons.md). No automatic self-updating or startup registration in add-on mode is intended.
+The current workspace retains shared RustyFiles-derived crates and historical internal binary names. The public ZIP will contain `hypermedia.exe` at its root.
 
 ## Credits
 
-HyperMedia builds on the MIT-licensed [RustyFiles](https://github.com/gelenmedya/rustyfiles) project by Özer Güzel and contributors, with third-party libraries and assets credited in their respective directories. It is an independent community project, not an official release of RustyFiles. Additional dependency licenses and notices are preserved in the source tree.
+HyperMedia builds on the MIT-licensed [RustyFiles](https://github.com/gelenmedya/rustyfiles) project by Özer Güzel and contributors, with third-party libraries and assets credited in their respective directories. Additional dependency licenses and notices are preserved in the source tree.
 
 ## License
 
 See [LICENSE](LICENSE) for the upstream MIT license and each component's accompanying notices for its own terms.
+
 
