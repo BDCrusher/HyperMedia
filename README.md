@@ -8,7 +8,7 @@
 <table align="center">
   <tr>
     <td align="center" width="33%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>Windows Media Player: 251 MiB</sub></td>
-    <td align="center" width="33%"><h3>0.53 s</h3>to first visible video frame<br><sub>Screenbox: 0.62 s</sub></td>
+    <td align="center" width="33%"><h3>0.31 s</h3>to first visible video frame<br><sub>Windows Media Player: 1.38 s</sub></td>
     <td align="center" width="33%"><h3>25 MiB</h3>private RAM while idle<br><sub>Empty library, no media playing</sub></td>
   </tr>
 </table>
@@ -50,16 +50,16 @@
 
 <img alt="RAM used by four players during 1080p60 video playback" src="docs/assets/ram-comparison-readable.png" width="100%">
 
-<img alt="Time to first visible video frame" src="docs/assets/startup-comparison-readable.png" width="100%">
+<img alt="Time to first visible video frame" src="docs/assets/startup-comparison-measured.png" width="100%">
 
-<sub>1080p60 HEVC Main 10, Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM. Three valid runs per player (Media Player: two). Local stable development executable, December 24, 2026. Results vary with the file, system, window size and decoder. This is a limited playback comparison, not an overall performance ranking.</sub>
+<sub>1080p60 HEVC Main 10, Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM. RAM: three valid runs per player (Media Player: two). Video loading: five or six valid runs per player. Local stable development executable, December 24, 2026. Results vary with the file, system, window size and decoder. This is a limited playback comparison, not an overall performance ranking.</sub>
 
 <details>
 <summary><b>How the tests were measured</b></summary>
 
 - Real playback of the same local test video, with motion or playback progress verified.
 - Isolated, serial runs, with matched hardware and similar window dimensions.
-- RAM is the mean resident working set. First visible frame time is the median of three successful pixel-verified runs, rounded; VLC and Windows Media Player lacked comparable first-frame timing and are not assigned a value.
+- RAM is the mean resident working set. First visible frame time is the median of all five or six successful runs per player, rounded. Motion was verified after the first colored frame; two unverified attempts are listed in the raw data.
 - Idle memory is private working-set RAM from an empty-library test on an earlier local stable build.
 - See the [benchmark notes](docs/benchmarks.md) for exact build identities, other measurements, and limitations.
 

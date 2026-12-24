@@ -22,16 +22,16 @@ HyperMedia's strength in this test is memory footprint, not superiority on every
 
 ### First visible video frame
 
-The same December 24 local playback comparison recorded time from launch/file activation until a first detectable colored video picture. Approximate because the harness polls visible pixels, not a hardware presentation timestamp.
+Two additional rotated test rounds on December 24 used the same local clip, stable executable and Windows 11 hardware. Each player was newly launched (or activated through its packaged file contract), and the timer stopped at the first detected colored picture in its foreground client area. Subsequent picture changes verified motion. Approximate 25 ms polling cadence; no hardware presentation timestamp. Windows and filesystem caches were not flushed. Similar, not identical window sizes. Foreground activity may affect timing.
 
-| Player | Three sample timings (ms) | Median |
-| --- | --- | ---: |
-| HyperMedia, local stable | 813.0 / 527.2 / 514.2 | 527.2 ms |
-| Screenbox | 1337.3 / 604.2 / 620.9 | 620.9 ms |
-| VLC | Not reliably measured | — |
-| Windows Media Player | Not reliably measured | — |
+| Player | Successful sample timings (ms, sorted) | Valid runs | Median (ms) |
+| --- | --- | ---: | ---: |
+| HyperMedia | 296.1 / 299.3 / 312.9 / 316.7 / 333.2 | 5 | 312.9 |
+| VLC | 414.7 / 429.3 / 441.6 / 455.2 / 475 | 5 | 441.6 |
+| Screenbox | 505.1 / 519 / 521.7 / 579.7 / 611.1 / 706.1 | 6 | 550.7 |
+| Windows Media Player | 1349.2 / 1365.7 / 1382.3 / 1384.5 / 1415.8 / 1467.9 | 6 | 1383.4 |
 
-VLC and Media Player had playback-progress proof sufficient for the RAM measurement but no comparable first-frame pixel timing, so no time or zero is imputed. Results depend on OS caching, codecs, graphics driver and sampling resolution.
+[All attempts, including two unverified attempts](startup-2026-12-24.csv). One initial HyperMedia and one initial VLC attempt could not establish a visible moving picture and are excluded from the medians, not counted as zero. The earlier limited first-frame readings in the RAM comparison are superseded by these matched visible-pixel runs. Results apply to this clip and system only.
 
 ### Audio headline
 
