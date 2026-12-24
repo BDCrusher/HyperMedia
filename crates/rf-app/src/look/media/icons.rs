@@ -45,6 +45,9 @@ pub(super) fn system_code(icon: L) -> Option<char> {
         L::X => '\u{E8BB}',
         L::ArrowUp => '\u{E74A}',
         L::ArrowDown => '\u{E74B}',
+        // Windows maps RotateCw to Refresh and RotateCcw to an unrelated
+        // downward-looking glyph. Use the existing mirrored circular SVG pair.
+        L::RotateCcw | L::RotateCw => return None,
         _ => return crate::icons::windows_theme_icon_glyph(icon),
     })
 }
