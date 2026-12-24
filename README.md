@@ -22,14 +22,14 @@
 
 An early matched development test: 1080p60 HEVC Main 10 video on a Ryzen 7 7800X3D and RTX 4070 SUPER (two verified playback trials per app).
 
-| Player | Working set ↓ | Dedicated GPU memory ↓ | CPU cycles/s ↓ |
+| Player | RAM ↓ | VRAM ↓ | CPU work ↓ |
 | --- | ---: | ---: | ---: |
-| **HyperMedia** | **109 MiB** | 160 MiB | 254M |
-| VLC | 168 MiB | 216 MiB | 169M |
-| Screenbox | 235 MiB | 195 MiB | 217M |
-| Windows Media Player | 251 MiB | **124 MiB** | **145M** |
+| **HyperMedia** | **109 MB** | 160 MB | 1.75× |
+| VLC | 168 MB | 216 MB | 1.16× |
+| Screenbox | 235 MB | 195 MB | 1.50× |
+| Windows Media Player | 251 MB | **124 MB** | **1.00×** |
 
-This single workload illustrates the memory trade-off; it is not a current-release or universal performance claim. [Full methodology and trial measurements](docs/benchmarks.md).
+Lower is better. CPU work is relative to the lowest measured player (1×); memory is shown in binary MB (MiB). One development test, not a universal comparison. [Full methodology and trial measurements](docs/benchmarks.md).
 
 ## Downloads and compatibility
 
@@ -58,6 +58,7 @@ HyperMedia builds on the MIT-licensed [RustyFiles](https://github.com/gelenmedya
 ## License
 
 See [LICENSE](LICENSE) for the upstream MIT license and each component's accompanying notices for its own terms.
+
 
 
 
