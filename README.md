@@ -18,6 +18,19 @@
 - **Images** — view common and advanced image formats, animated pictures and metadata; convert supported formats locally.
 - **Designed for low overhead** — limited playback caches, on-demand media views, no browser renderer for the main interface, optional support downloaded only when requested.
 
+## Benchmarks
+
+An early matched development test: 1080p60 HEVC Main 10 video on a Ryzen 7 7800X3D and RTX 4070 SUPER (two verified playback trials per app).
+
+| Player | Working set ↓ | Dedicated GPU memory ↓ | CPU cycles/s ↓ |
+| --- | ---: | ---: | ---: |
+| **HyperMedia** | **109 MiB** | 160 MiB | 254M |
+| VLC | 168 MiB | 216 MiB | 169M |
+| Screenbox | 235 MiB | 195 MiB | 217M |
+| Windows Media Player | 251 MiB | **124 MiB** | **145M** |
+
+This single workload illustrates the memory trade-off; it is not a current-release or universal performance claim. [Full methodology and trial measurements](docs/benchmarks.md).
+
 ## Downloads and compatibility
 
 | Platform | Status |
@@ -45,5 +58,6 @@ HyperMedia builds on the MIT-licensed [RustyFiles](https://github.com/gelenmedya
 ## License
 
 See [LICENSE](LICENSE) for the upstream MIT license and each component's accompanying notices for its own terms.
+
 
 
