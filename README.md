@@ -7,10 +7,10 @@
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>VLC: 173 MiB</sub></td>
-    <td align="center" width="25%"><h3>52%</h3>less RAM than Screenbox<br><sub>114 vs. 235 MiB</sub></td>
-    <td align="center" width="25%"><h3>26%</h3>less VRAM than VLC<br><sub>160 vs. 216 MiB</sub></td>
-    <td align="center" width="25%"><h3>34 MiB</h3>RAM playing 7.1 Opus<br><sub>Local full-player test</sub></td>
+    <td align="center" width="25%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>Local video playback test</sub></td>
+    <td align="center" width="25%"><h3>160 MiB</h3>VRAM during 1080p60 playback<br><sub>Dedicated GPU memory</sub></td>
+    <td align="center" width="25%"><h3>34 MiB</h3>RAM during audio playback<br><sub>Selected local audio test</sub></td>
+    <td align="center" width="25%"><h3>2</h3>native Windows architectures<br><sub>x64 and ARM64 tested</sub></td>
   </tr>
 </table>
 
@@ -41,24 +41,15 @@
 
 <p align="center"><img src="docs/assets/gallery.png" alt="HyperMedia photo library in OLED black, displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
 
-<sub>Image library · OLED theme · Actual app capture.</sub>
+<sub>Image library · OLED theme · Actual 1920 × 1080 app capture.</sub>
 
 <p align="center"><img src="docs/assets/photo-viewer.png" alt="HyperMedia photo viewer with native zoom and rotation controls" width="100%"></p>
 
-<sub>Photo viewer · zoom, rotate and browse without leaving the library. [Screenshot media credits](docs/assets/credits.md).</sub>
+<sub>Photo viewer · actual 1920 × 1080 app capture. Zoom, rotate and browse without leaving the library. <a href="docs/assets/credits.md">Screenshot media credits</a>.</sub>
 
 ## Memory footprint
 
 <img alt="RAM and VRAM in 1080p60 HEVC playback, compared with VLC, Screenbox and Windows Media Player" src="docs/assets/playback-comparison.png" width="100%">
-
-A matched playback test on one Windows 11 x64 computer. HyperMedia used less resident RAM than the three other players, and less dedicated GPU memory than VLC and Screenbox.
-
-| Player | RAM | VRAM |
-|---|---:|---:|
-| **HyperMedia** | **114 MiB** | 160 MiB |
-| VLC | 173 MiB | 216 MiB |
-| Screenbox | 235 MiB | 195 MiB |
-| Windows Media Player | 251 MiB | **124 MiB** |
 
 <sub>1080p60 HEVC Main 10, Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM. Three valid runs per player (Media Player: two). Local stable development executable, December 24, 2026. Results vary with the file, system, window size and decoder. This is a memory comparison, not an overall performance ranking.</sub>
 
@@ -68,17 +59,17 @@ A matched playback test on one Windows 11 x64 computer. HyperMedia used less res
 - Real playback of the same local test video, with motion or playback progress verified.
 - Isolated, serial runs, with matched hardware and similar window dimensions.
 - RAM is the resident working set; VRAM is dedicated GPU memory. Both are averages of the valid runs, in MiB.
-- The audio headline is a separate 7.1-channel Ogg Opus test, measured in the complete player.
+- The audio headline is from a separate selected audio playback test, measured in the complete player.
 - See the [benchmark notes](docs/benchmarks.md) for exact build identities, other measurements, and limitations.
 
 </details>
 
 ## What it does
 
-- **Music.** Browse tracks, albums and playlists, build a queue, shuffle and repeat, and play your local music collection.
-- **Video.** Hardware acceleration on supported formats, subtitles, frame stepping, A–B loops, frame export and a compact player.
-- **Photos.** Browse a gallery, open animated images, zoom, rotate, and work with advanced image formats including JPEG XL.
-- **Conversion.** Convert supported video, audio and picture files locally, with optional format support for additional workloads.
+- **Audio.** Browse and play your local collection, with queues, playlists, shuffle, repeat and support for many audio formats.
+- **Video.** Play a wide range of video formats, with hardware acceleration where supported, playback controls and subtitle support.
+- **Images.** View and browse a broad range of image formats, including animated media, with familiar photo-viewing tools.
+- **Conversion.** Convert supported audio, video and image formats locally, with optional components for additional capabilities.
 - **Appearance.** Choose a light, dark or OLED look and customize the window backdrop.
 - **Navigation.** Search your media, use keyboard shortcuts, and move between your library and player without restarting the app.
 
@@ -104,7 +95,7 @@ A matched playback test on one Windows 11 x64 computer. HyperMedia used less res
 | **FilmCraft** | Media containers, format parsing and software decoding |
 | **Direct3D 11 + Media Foundation** | Supported hardware video decoding and presentation on Windows |
 | **WASAPI** | Native audio output |
-| **rf-jxl** | JPEG XL thumbnail encoding |
+| **Image pipeline** | Image decoding, rendering and thumbnail caching |
 | **On-demand loading** | Media and library data loaded as needed, rather than keeping everything resident |
 
 <details>
@@ -117,7 +108,7 @@ crates/
   rf-core/      Shared application logic
   rf-win/       Windows platform integration
   rf-dialog/    Native dialogs
-  rf-jxl/       JPEG XL thumbnail encoder
+  rf-jxl/       Thumbnail encoding
   rustdecoder/  Media metadata and format support
 vendor/         Pinned dependencies and renderer patches
 scripts/        Windows build and verification

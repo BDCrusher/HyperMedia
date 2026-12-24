@@ -18,7 +18,7 @@ These figures are from a local stable development executable, not public release
 | Screenbox | 235.1 | 408.2 | 195.4 | 3 |
 | Windows Media Player | 250.8 | 314.6 | **123.5** | 2 |
 
-The 52% RAM and 26% VRAM reductions on the front page are rounded ratios from the same table. HyperMedia's strength in this test is memory footprint, not superiority on every resource measure.
+HyperMedia's strength in this test is memory footprint, not superiority on every resource measure.
 
 ### Audio headline
 
