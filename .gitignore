@@ -1,0 +1,17 @@
+/target/
+/dist/
+/artifacts/
+*.pdb
+*.log
+*.tmp
+*.env
+.env*
+*.exe
+*.dll
+*.zip
+*.msi
+*.apk
+__pycache__/
+*.pyc
+.vscode/
+.idea/
