@@ -36,7 +36,8 @@ pub(super) fn media_command() -> std::io::Result<Command> {
     {
         command.env("DIRECTLOOK_MEDIA_APPEARANCE_DIR", appearance);
     }
-    command.env("RUSTYFILES_CONFIG_DIR", route.state)
+    command.env("HYPERMEDIA_MODE","legacy-pair")
+        .env("RUSTYFILES_CONFIG_DIR", route.state)
         .env("RUSTYFILES_LOOK_INSTANCE", route.instance)
         .env_remove("DIRECTLOOK_MEDIA_REFERENCE_STYLE");
     Ok(command)

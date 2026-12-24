@@ -21,17 +21,16 @@ fn dispatch<T: 'static>(
     if request.owner == 0 {
         request.owner = cx.try_global::<Owner>().map_or(0, |owner| owner.0);
     }
-    request.app = "directlook.exe".into();
+    request.app = if crate::look::media_mode::standalone(){"hypermedia.exe"}else{"directlook.exe"}.into();
     let windows_only = cx.global::<crate::settings::Settings>().dialog_windows_apps
         .iter().any(|app| app.eq_ignore_ascii_case(&request.app));
     let (tx, rx) = oneshot::channel();
-    if !windows_only {
+    if !windows_only&&!crate::look::media_mode::standalone() {
         let _ = std::thread::Builder::new().name("directlook-picker".into()).spawn(move || {
             let sibling = std::env::current_exe().ok().map(|exe| exe.with_file_name("rustyfiles.exe"));
             let installed = std::env::var_os("LOCALAPPDATA").map(|root|
                 PathBuf::from(root).join("rustyfiles").join("current").join("rustyfiles.exe"));
-            let profile = std::env::var_os("DIRECTLOOK_MEDIA_APPEARANCE_DIR")
-                .filter(|dir| !dir.is_empty()).map(PathBuf::from);
+            let profile=crate::look::media_mode::host_profile().map(Path::to_owned);
             let picked = sibling.into_iter().chain(installed).find(|exe| exe.is_absolute() && exe.is_file())
                 .and_then(|exe| rustyfiles_dialog::pick_from_executable(&request, &exe, profile.as_deref()));
             let _ = tx.send(picked);

@@ -197,8 +197,9 @@ fn parent_of(args: &[String]) -> Option<u32> {
 
 /// directlook.exe
 pub fn main() {
-    let mut args = std::env::args_os().skip(1);
-    let first_arg = args.next();
+    let all_args:Vec<_>=std::env::args_os().skip(1).collect();
+    let mut args=all_args.iter().cloned();
+    let first_arg=args.next();
     if first_arg.as_deref() == Some(std::ffi::OsStr::new("--media-default-open")) {
         use std::os::windows::process::CommandExt;
         if let Ok(exe) = std::env::current_exe()
@@ -209,10 +210,9 @@ pub fn main() {
                 .filter(|p| p.is_absolute() && p.is_file() && super::media::supports_preview_handoff(p))
                 .collect();
             if !paths.is_empty() {
-                let appearance = dirs::config_dir().unwrap_or_default().join("rustyfiles");
                 let _ = std::process::Command::new(&exe).creation_flags(0x0800_0000)
                     .arg("--media").args(paths)
-                    .env("DIRECTLOOK_MEDIA_APPEARANCE_DIR", appearance)
+                    .env_remove("DIRECTLOOK_MEDIA_APPEARANCE_DIR")
                     .env("RUSTYFILES_CONFIG_DIR", builds.join(r"media-ui\format-support\state"))
                     .env("RUSTYFILES_INSTANCE", "directlook-format-support-files")
                     .env("RUSTYFILES_LOOK_INSTANCE", "directlook-format-support-preview")
@@ -224,9 +224,17 @@ pub fn main() {
         }
         return;
     }
-    if first_arg.as_deref() == Some(std::ffi::OsStr::new("--media")) {
-        super::media::run(args.map(std::path::PathBuf::from).collect());
-        return;
+    // Public gallery program and standalone use the same media entry. Existing
+    // DirectLook IPC/preview flags remain reserved for the preview process.
+    if let Ok(exe)=std::env::current_exe() {
+        let flag=first_arg.as_deref().and_then(std::ffi::OsStr::to_str);
+        let media_flag=matches!(flag,Some("--media"|"--addon"|"--standalone"));
+        let preview_flag=matches!(flag,Some("--msg"|"--look"|"--background"));
+        if media_flag || (super::media_mode::branded(&exe)&&!preview_flag) {
+            super::media_mode::begin(&exe,&all_args);
+            super::media::run(super::media_mode::media_args(&all_args));
+            return;
+        }
     }
     // Builds/Latest is a Media distribution. A double-click on its raw executable
     // must not start a hidden server that grabs the installed RustyFiles Space pipe.
@@ -240,6 +248,7 @@ pub fn main() {
     {
         use std::os::windows::process::CommandExt;
         if std::process::Command::new(launcher).creation_flags(0x0800_0000).spawn().is_err() {
+            super::media_mode::begin(&exe,&[]);
             super::media::run(Vec::new());
         }
         return;

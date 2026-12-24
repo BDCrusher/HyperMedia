@@ -7,6 +7,7 @@ use gpui_kit::*;
 use crate::glass_watch::{self, PopupGlass};
 use crate::settings::{self, BackdropPref, Settings, ThemePref};
 use crate::theme::{self, Palette};
+use crate::look::media_mode as mode;
 
 use super::{MediaApp, reference_style};
 
@@ -125,6 +126,8 @@ pub(super) struct Appearance {
     theme_file: Option<PathBuf>,
     theme_stamp: Option<Stamp>,
     theme_watch: Option<Task<()>>,
+    host_stamp: Option<Stamp>,
+    host_watch: Option<Task<()>>,
     backdrop: Option<(WindowBackgroundAppearance, WindowAppearance)>,
     dark_frame: Option<(bool, WindowAppearance)>,
     glass_dark: Option<bool>,
@@ -148,11 +151,96 @@ fn palette_file(settings:&Settings, source:&Path)->Option<PathBuf> {
     Some(source.parent()?.join("themes").join(name).join("theme.toml"))
 }
 
-fn apply(settings: Settings, source: Option<&Path>, cx: &mut App) {
+#[derive(serde::Deserialize)]
+struct LookFile {
+    version:u32,
+    theme:Option<String>,
+    language:Option<String>,
+    accent:Option<String>,
+    font:Option<String>,
+    text_percent:Option<u16>,
+    material:Option<String>,
+    glass:Option<LookGlass>,
+    colors:Option<std::collections::BTreeMap<String,String>>,
+}
+#[derive(serde::Deserialize)]
+struct LookGlass { frost:u8,tint:u8,refraction:u8,saturation:u8,surface:u8 }
+struct LookValues { settings:Settings, colors:Option<std::collections::BTreeMap<String,String>> }
+fn host_settings_file()->Option<PathBuf>{mode::host_profile().map(|p|p.join("settings.toml"))}
+fn theme_value(value:&str)->Option<ThemePref>{match value{
+    "system"=>Some(ThemePref::System),"light"=>Some(ThemePref::Light),"dark"=>Some(ThemePref::Dark),"black"=>Some(ThemePref::Black),_=>None}}
+fn language(value:&str)->crate::i18n::Lang{
+    let lang=crate::i18n::Lang::from_code(value);
+    if lang==crate::i18n::Lang::System&&value!="system"{crate::i18n::Lang::En}else{lang}
+}
+fn material(value:&str)->Option<BackdropPref>{match value{
+    "mica"=>Some(BackdropPref::Mica),"mica_alt"=>Some(BackdropPref::MicaAlt),"acrylic"=>Some(BackdropPref::Acrylic),
+    "solid"=>Some(BackdropPref::Solid),"glass"=>Some(BackdropPref::Glass),_=>None}}
+fn read_json(path:&Path)->Option<LookFile>{
+    // Refuse pathological input; source is a small local metadata file.
+    use std::io::Read;
+    let mut bytes=Vec::new();
+    std::fs::File::open(path).ok()?.take(128*1024+1).read_to_end(&mut bytes).ok()?;
+    if bytes.len()>128*1024{return None;}
+    serde_json::from_slice::<LookFile>(&bytes).ok().filter(|v|v.version==1)
+}
+fn host_fallback()->Settings {
+    let mut s=host_settings_file().as_deref().and_then(Settings::load_readonly_at).unwrap_or_default();
+    if let Some(theme)=mode::fallback_theme().and_then(theme_value){s.theme=theme;}
+    if let Some(lang)=mode::fallback_lang(){s.language=language(lang);}
+    s
+}
+fn merge_look(mut s:Settings,look:LookFile)->LookValues{
+    if let Some(v)=look.theme.as_deref().and_then(theme_value){s.theme=v;}
+    if let Some(v)=look.language.as_deref(){s.language=language(v);}
+    if let Some(v)=look.accent.filter(|v|v.len()==7&&crate::themes::parse_hex(v).is_some()){s.accent_color=v;}
+    if let Some(v)=look.font.filter(|v|!v.is_empty()&&v.len()<256&&!v.contains(['\n','\r'])){s.font=Some(v);}
+    if let Some(v)=look.text_percent{s.text_percent=v.clamp(75,125);}
+    if let Some(v)=look.material.as_deref().and_then(material){s.backdrop=v;}
+    if s.backdrop==BackdropPref::Solid{s.solid_cleartype=true;}
+    if let Some(v)=look.glass{s.hg_frost=v.frost.min(100);s.hg_tint=v.tint.min(100);s.hg_refraction=v.refraction.min(100);s.hg_saturation=v.saturation.min(100);s.hg_surface=v.surface.min(100);}
+    // JSON colors are authoritative. Legacy supplemental settings provide
+    // seasonal decoration, popup material, animation and optional overlays.
+    LookValues{settings:s,colors:look.colors}
+}
+#[cfg(test)]
+mod look_tests{
+ use super::*;
+ #[test]fn official_resolved_fields_override_supplemental(){
+  let json=r##"{"version":1,"theme":"dark","theme_setting":"system","language":"en","accent":"#29F7FF","font":"Segoe UI Variable Text","text_percent":112,"material":"glass","glass":{"frost":45,"tint":65,"refraction":10,"saturation":80,"surface":90},"colors":{"window":"#20202066","card":"#2C2C2C"},"future":true}"##;
+  let look:LookFile=serde_json::from_str(json).unwrap();
+  assert_eq!(look.version,1);
+  let values=merge_look(Settings{theme:ThemePref::Light,seasonal_decor:true,..Default::default()},look);
+  assert_eq!(values.settings.theme,ThemePref::Dark);
+  assert_eq!(values.settings.backdrop,BackdropPref::Glass);
+  assert_eq!(values.settings.accent_color,"#29F7FF");
+  assert_eq!(values.settings.font.as_deref(),Some("Segoe UI Variable Text"));
+  assert_eq!(values.settings.text_percent,112);
+  assert_eq!(values.settings.hg_surface,90);
+  assert!(values.settings.seasonal_decor);
+  assert_eq!(values.colors.unwrap().get("window").map(String::as_str),Some("#20202066"));
+ }
+ #[test]fn unknown_language_and_material_are_safe(){
+  assert_eq!(language("made-up"),crate::i18n::Lang::En);
+  assert_eq!(material("invalid"),None);
+  assert_eq!(theme_value("invalid"),None);
+  let look:LookFile=serde_json::from_str(r#"{"version":1,"material":"solid","text_percent":65535}"#).unwrap();
+  let applied=merge_look(Settings::default(),look).settings;
+  assert!(applied.solid_cleartype);
+  assert_eq!(applied.text_percent,125);
+ }
+}
+fn read_appearance(path:&Path)->Option<LookValues>{
+    if mode::official_addon(){if !path.exists(){Some(LookValues{settings:host_fallback(),colors:None})}else{read_json(path).map(|look|merge_look(host_fallback(),look))}}
+    else {Settings::load_readonly_at(path).map(|settings|LookValues{settings,colors:None})}
+}
+fn apply(values: LookValues, source: Option<&Path>, cx: &mut App) {
+    let LookValues{settings,colors}=values;
+    crate::themes::follow_addon(colors.as_ref());
     // DirectLook does not run the file manager startup, but shares localized views.
     crate::i18n::set(settings.language);
     settings.apply_appearance();
-    let themes = source.and_then(Path::parent).map(|dir| dir.join("themes"));
+    let themes = if mode::official_addon(){mode::host_profile().map(|p|p.join("themes"))}else{source.and_then(Path::parent).map(|dir|dir.join("themes"))};
     crate::themes::set_from(&settings.theme_folder, themes.as_deref());
     log::info!("DirectLook appearance: {:?}, {:?}, popup {:?}", settings.theme, settings.backdrop, settings.menu_material);
     cx.set_global(settings);
@@ -163,23 +251,27 @@ impl Appearance {
     /// The launcher can supply a source independent of DirectLook's own state directory.
     pub(super) fn load(cx: &mut App) -> Self {
         if reference_style() {
-            apply(Settings { theme: ThemePref::Dark, ..Default::default() }, None, cx);
+            apply(LookValues{settings:Settings { theme: ThemePref::Dark, ..Default::default() },colors:None}, None, cx);
             return Self::default();
         }
-        let path = std::env::var_os("DIRECTLOOK_MEDIA_APPEARANCE_DIR").filter(|dir| !dir.is_empty())
-            .map(PathBuf::from).map(|dir| dir.join("settings.toml")).or_else(settings::path);
-        let (settings, saved_stamp) = path.as_deref().and_then(|path| {
-            let saved_stamp = stamp(path)?;
-            Some((Settings::load_readonly_at(path)?, Some(saved_stamp)))
-        }).unwrap_or_else(|| (Settings::default(), None));
-        let theme_file=path.as_deref().and_then(|p|palette_file(&settings,p));
+        let path=if mode::official_addon(){mode::look_file().map(Path::to_owned)}
+            else if !mode::standalone(){host_settings_file()}
+            else{std::env::var_os("HYPERMEDIA_TEST_APPEARANCE_DIR").filter(|v|!v.is_empty()).map(PathBuf::from).map(|p|p.join("settings.toml")).or_else(settings::path)};
+        let (values,saved_stamp)=path.as_deref().and_then(|path|{
+            let saved_stamp=stamp(path)?;
+            Some((read_appearance(path)?,Some(saved_stamp)))
+        }).unwrap_or_else(||(LookValues{settings:if mode::official_addon(){host_fallback()}else{Settings::default()},colors:None},None));
+        let palette_source=if mode::official_addon(){host_settings_file()}else{path.clone()};
+        let theme_file=palette_source.as_deref().and_then(|p|palette_file(&values.settings,p));
         let theme_stamp=theme_file.as_deref().and_then(stamp);
-        apply(settings, path.as_deref(), cx);
-        Self { path, stamp: saved_stamp,theme_file,theme_stamp,..Default::default() }
+        let host_stamp=host_settings_file().as_deref().and_then(stamp);
+        apply(values,path.as_deref(),cx);
+        Self{path,stamp:saved_stamp,theme_file,theme_stamp,host_stamp,..Default::default()}
     }
 
     pub(super) fn observe(&mut self, window: &mut Window, cx: &mut Context<MediaApp>) {
         self.watch_palette(cx);
+        if mode::official_addon(){self.watch_host(cx);}
         let Some(path) = self.path.as_ref() else { return; };
         self.activation = Some(cx.observe_window_activation(window, |media, window, cx| {
             if window.is_window_active() && !crate::fluent_menu::is_open(cx) && !crate::flyout::is_open(cx) {
@@ -209,6 +301,40 @@ impl Appearance {
                 }).is_err() { break; }
             }
         }));
+    }
+
+    fn watch_host(&mut self,cx:&mut Context<MediaApp>){
+        let Some(path)=host_settings_file()else{return};
+        let Some(dir)=path.parent()else{return};
+        let (tx,mut rx)=futures::channel::mpsc::channel(1);
+        let tx=Arc::new(Mutex::new(tx));
+        let Ok(watch)=rf_win::watch::watch_dir_changes(dir,Duration::from_millis(130),move |changed|{
+            if (changed.rescan||changed.names.iter().any(|n|n.eq_ignore_ascii_case("settings.toml")))
+              && let Ok(mut tx)=tx.lock(){let _=tx.try_send(());}
+        })else{return};
+        self.host_watch=Some(cx.spawn(async move|media,cx|{
+            use futures::StreamExt as _;
+            let _watch=watch;
+            while rx.next().await.is_some(){if media.update(cx,|media,cx|media.appearance.request_reload(cx)).is_err(){break;}}
+        }));
+    }
+
+    /// Standalone edits only its own settings path. Do not use settings::update:
+    /// that function also sends File Manager IPC and applies dock/background state.
+    pub(super) fn edit_own(&mut self, f:impl FnOnce(&mut Settings),cx:&mut Context<MediaApp>){
+        if !mode::standalone(){return;}
+        let mut settings=cx.global::<Settings>().clone();
+        f(&mut settings);
+        settings.save();
+        let path=settings::path();
+        self.path=path.clone();
+        self.stamp=path.as_deref().and_then(stamp);
+        self.theme_file=path.as_deref().and_then(|p|palette_file(&settings,p));
+        self.theme_stamp=self.theme_file.as_deref().and_then(stamp);
+        self.watch_palette(cx);
+        apply(LookValues{settings,colors:None},path.as_deref(),cx);
+        cx.refresh_windows();
+        cx.notify();
     }
 
     fn watch_palette(&mut self,cx:&mut Context<MediaApp>) {
@@ -243,16 +369,20 @@ impl Appearance {
         let previous = self.stamp;
         let selected_theme=self.theme_file.clone();
         let prior_theme_stamp=self.theme_stamp;
+        let host_previous=self.host_stamp;
         self.reload = Some(cx.spawn(async move |media, cx| {
             let (path, new) = cx.background_executor().spawn(async move {
                 let current=stamp(&path);
                 let palette_changed=selected_theme.as_deref().and_then(stamp)!=prior_theme_stamp;
-                let update=current.filter(|&s| Some(s)!=previous || palette_changed)
-                    .and_then(|s| Settings::load_readonly_at(&path).map(|settings| {
-                        let file=palette_file(&settings,&path);
-                        let file_stamp=file.as_deref().and_then(stamp);
-                        (settings,s,file,file_stamp)
-                    }));
+                let host_current=host_settings_file().as_deref().and_then(stamp);
+                let changed=current!=previous||palette_changed||host_current!=host_previous;
+                let update=changed.then(||{
+                    let values=read_appearance(&path)?;
+                    let source=if mode::official_addon(){host_settings_file()}else{Some(path.clone())};
+                    let file=source.as_deref().and_then(|p|palette_file(&values.settings,p));
+                    let file_stamp=file.as_deref().and_then(stamp);
+                    Some((values,current,file,file_stamp,host_current))
+                }).flatten();
                 (path, update)
             }).await;
             let _ = media.update(cx, |media, cx| {
@@ -261,13 +391,14 @@ impl Appearance {
                     media.appearance.pending_reload |= new.is_some();
                     return;
                 }
-                if let Some((settings, stamp, file, file_stamp)) = new {
+                if let Some((values, stamp, file, file_stamp,host_stamp)) = new {
                     let changed=media.appearance.theme_file!=file;
-                    media.appearance.stamp=Some(stamp);
+                    media.appearance.stamp=stamp;
+                    media.appearance.host_stamp=host_stamp;
                     media.appearance.theme_file=file;
                     media.appearance.theme_stamp=file_stamp;
                     if changed {media.appearance.watch_palette(cx);}
-                    apply(settings, Some(&path), cx);
+                    apply(values, Some(&path), cx);
                     cx.refresh_windows();
                     cx.notify();
                 }
@@ -302,6 +433,8 @@ impl Appearance {
             self.reload(cx);
         }
         let settings = cx.global::<Settings>();
+        let rem=crate::settings::rem_for(settings.text_percent);
+        if f32::from(window.rem_size())!=rem{window.set_rem_size(px(rem));}
         let black = settings.theme == ThemePref::Black;
         let backdrop = if black { BackdropPref::Solid } else { settings.backdrop_in_use() };
         let wants_glass = !reference_style() && backdrop == BackdropPref::Glass;
@@ -336,7 +469,7 @@ impl Appearance {
             self.dark_frame = Some((dark, os_appearance));
         }
         let mut palette = Palette::for_window(window);
-        if material == Opaque && !black {
+        if material == Opaque && !black && !mode::official_addon() {
             palette = palette.matte();
         }
         palette
@@ -351,6 +484,7 @@ pub(super) fn window_material(settings: &Settings) -> WindowBackgroundAppearance
     if reference_style() { return Opaque; }
     let backdrop = if settings.theme == ThemePref::Black { BackdropPref::Solid } else { settings.backdrop_in_use() };
     theme::main_window_material(match backdrop {
+        BackdropPref::Glass if mode::official_addon()=>Blurred,
         BackdropPref::Mica | BackdropPref::Glass => MicaBackdrop,
         BackdropPref::MicaAlt => MicaAltBackdrop,
         BackdropPref::Acrylic => Blurred,

@@ -198,6 +198,7 @@ impl Palette {
         crate::themes::apply(&mut p);
         if crate::settings::theme_override() == crate::settings::ThemePref::Black {
             // (opaque black whatever the material: no glass, no washes)
+            crate::themes::apply_addon(&mut p);
             return p;
         }
         let hwnd = crate::look::window::hwnd_of(window);
@@ -216,6 +217,9 @@ impl Palette {
             }
             p.bar_bg = Hsla { a: glass_bar_wash(crate::settings::hg_surface()), ..p.card_bg };
         }
+        // The gallery sends its already-resolved colors, including alpha
+        // over HyperGlass. Do not apply a second material wash to them.
+        crate::themes::apply_addon(&mut p);
         p
     }
 }

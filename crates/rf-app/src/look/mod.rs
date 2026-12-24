@@ -6,6 +6,7 @@ pub mod geometry;
 pub mod ipc;
 mod media;
 mod media_route;
+pub(crate) mod media_mode;
 pub mod trace;
 pub mod lyrics;
 pub mod stream;

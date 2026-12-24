@@ -38,6 +38,31 @@ pub struct Theme {
 }
 
 static CURRENT: RwLock<Option<Arc<Theme>>> = RwLock::new(None);
+// Official add-on's resolved palette. Parse once on file changes, never parse
+// JSON or color strings in the render loop.
+static FOLLOWED: RwLock<Option<Vec<(String,Hsla)>>> = RwLock::new(None);
+pub(crate) fn follow_addon(colors:Option<&std::collections::BTreeMap<String,String>>) {
+    let mapped=colors.map(|colors|{
+        let mut values=Vec::new();
+        for (remote,local) in [
+            ("window","window_bg"),("sidebar","sidebar_bg"),("content","content_bg"),
+            ("card","card_bg"),("card","tile_bg"),("card","bar_bg"),
+            ("text","text"),("text_secondary","text_secondary"),("text_tertiary","text_tertiary"),
+            ("border","border"),("divider","divider"),("accent","accent"),("accent_text","accent_text"),
+            ("hover","hover"),("pressed","pressed"),("selection","selection"),("danger","danger"),
+        ] {
+            if let Some(c)=colors.get(remote).and_then(|v|parse_hex(v)){values.push((local.to_owned(),c));}
+        }
+        values
+    });
+    if let Ok(mut state)=FOLLOWED.write(){*state=mapped;}
+}
+pub(crate) fn apply_addon(p:&mut Palette){
+    if !crate::look::media_mode::official_addon(){return;}
+    if let Ok(state)=FOLLOWED.read(){if let Some(values)=state.as_ref(){
+        for (key,c) in values{if let Some(dst)=field(p,key){*dst=*c;}}
+    }}
+}
 
 /// `<settings folder>\themes`.
 pub fn dir() -> Option<PathBuf> {

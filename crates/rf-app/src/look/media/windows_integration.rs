@@ -35,7 +35,7 @@ impl MediaApp {
     fn run_windows_setup(&mut self, action: &'static str, cx: &mut Context<Self>) {
         if self.windows_setup_busy { return; }
         let Some(script) = setup_path() else {
-            self.message = Some("Open HyperMedia from Builds\\Latest to use Windows integration.".into());
+            self.message = Some("Windows integration helper is not installed.".into());
             cx.notify();
             return;
         };
@@ -90,10 +90,10 @@ impl MediaApp {
         let cleanup=Button::new("directlook-cleanup-legacy").small().ghost().disabled(blocked).label("Remove unused legacy entry")
             .on_click(cx.listener(|app, _, _, cx| app.run_windows_setup("CleanupLegacy", cx))).into_any_element();
         v_flex().gap_2().child(section(&p,"Windows integration"))
-            .child(card(&p,L::Monitor,"RustyFiles Space preview",Some(if paired {
-                "Paired. Verified Media updates sync when RustyFiles is closed. Restore the original preview anytime."
+            .child(card(&p,L::Monitor,"Spacebar preview integration",Some(if paired {
+                "Paired. Update while the file manager is closed. Restore the original preview anytime."
             } else {
-                "Optional pairing only for compatible RustyFiles versions. Does not change double-click file defaults."
+                "Optional pairing with a compatible file manager. Does not change double-click file defaults."
             }),preview))
             .child(card(&p,L::Folder,"Default app for media files",Some("Registers supported image, video and audio formats. Choose defaults in Windows Settings."),defaults))
             .child(card(&p,L::Settings,"Advanced: duplicate Windows entry",Some("Removes the unused old launcher from the Windows picker without changing defaults."),cleanup))

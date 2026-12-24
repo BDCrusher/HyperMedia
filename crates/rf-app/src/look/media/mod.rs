@@ -5,6 +5,7 @@ mod windows_integration;
 mod system_transport;
 mod taskbar_transport;
 mod appearance;
+mod theme_settings;
 mod dialogs;
 mod catalog;
 mod mp4_kind;
@@ -87,7 +88,7 @@ pub(super) fn run(paths: Vec<PathBuf>) {
     rf_win::ownfolder::leave();
     // File arguments use the same built-in viewer as in-app opens, including
     // when another DirectLook instance receives them by IPC.
-    let name = format!("directlook-player-{}", super::ipc::app_name());
+    let name = format!("directlook-player-{}-{}", super::ipc::app_name(), super::media_mode::instance_suffix());
     let packet = serde_json::to_string(&paths).expect("media paths");
     let _instance = match rf_win::single_instance::acquire_app(&name, &packet) {
         rf_win::single_instance::Role::Forwarded => return,

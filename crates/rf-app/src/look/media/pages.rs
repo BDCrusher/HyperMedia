@@ -62,12 +62,12 @@ impl SongSort {
 enum SettingsSection {
     #[default]
     Overview,
-    Playback, Music, Library, Controls, Windows, Conversion, Advanced, Performance, Diagnostics, About, LyricsPack, Lyrics,
+    Playback, Music, Library, Controls, Windows, Conversion, Advanced, Performance, Diagnostics, About, LyricsPack, Lyrics, Theme,
 }
 
 impl SettingsSection {
     fn visible(self, installed: bool) -> Self {
-        if self == Self::Lyrics && !installed { Self::Overview } else { self }
+        if (self==Self::Lyrics&&!installed)||(!crate::look::media_mode::standalone()&&matches!(self,Self::Theme|Self::Windows)){Self::Overview}else{self}
     }
     fn parent(self) -> Self {
         match self {
@@ -78,12 +78,13 @@ impl SettingsSection {
 }
 
 const SETTINGS_CATEGORIES: &[(SettingsSection, L, &str, &str)] = &[
+    (SettingsSection::Theme, L::SunMoon, "Theme", "Colors, window material, fonts and visual settings"),
     (SettingsSection::Playback, L::Video, "Playback", "Seeking, seek previews, subtitles and fullscreen controls"),
     (SettingsSection::Music, L::Music, "Music", "Visuals and the music tunnel"),
     (SettingsSection::Lyrics, L::Captions, "Lyrics", "Automatic display, motion and timing of embedded lyrics"),
     (SettingsSection::Library, L::Folder, "Library", "Music, photo and video folders"),
     (SettingsSection::Controls, L::Keyboard, "Keyboard shortcuts", "View, change or reset shortcuts"),
-    (SettingsSection::Windows, L::Monitor, "Windows integration", "File associations and RustyFiles preview integration"),
+    (SettingsSection::Windows, L::Monitor, "Windows integration", "File associations and optional preview integration"),
     (SettingsSection::Conversion, L::Image, "Conversion", "Defaults for saved and converted media"),
     (SettingsSection::Advanced, L::Settings, "Advanced", "Optional resource use and testing tools"),
     (SettingsSection::About, L::Info, "About", "Appearance and version information"),
@@ -1558,12 +1559,13 @@ impl MediaApp {
             Library => self.media_folder_settings(p, cx),
             Controls => self.shortcut_card(if width >= 750. { width - 170. } else { width }, p, cx),
             Windows => self.windows_integration_settings(p, cx),
+            Theme => self.theme_settings(p,cx),
             Conversion => self.conversion_settings(p, cx),
             Performance => self.preview_performance_settings(p, cx),
             Diagnostics => self.diagnostics_settings(p, cx),
             About => v_flex().gap_2().p_3().rounded(crate::theme::RADIUS_SM).border_1().border_color(p.border)
                 .bg(p.tile_bg).child("HyperMedia").child(secondary(
-                    format!("Version {} · Uses the RustyFiles or Windows appearance", env!("CARGO_PKG_VERSION")), p)),
+                    format!("Version {}", env!("CARGO_PKG_VERSION")), p)),
         };
         let back_label = if section.parent() == Advanced { "Back to Advanced" } else { "Back to Settings" };
         let detail = v_flex().flex_1().min_w_0().min_h_0().h_full().gap_3().id("settings-detail-scroll").overflow_y_scroll()

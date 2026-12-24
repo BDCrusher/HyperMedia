@@ -2410,6 +2410,7 @@ pub fn local_data_dir() -> Option<std::path::PathBuf> {
 
 /// `%APPDATA%\rustyfiles`, or `RUSTYFILES_CONFIG_DIR` when set (portable use, tests).
 pub fn app_dir() -> Option<std::path::PathBuf> {
+    if let Some(state)=crate::look::media_mode::state_dir(){return Some(state.to_owned());}
     if let Some(d) = std::env::var_os("RUSTYFILES_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return Some(std::path::PathBuf::from(d));
     }
