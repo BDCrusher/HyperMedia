@@ -245,6 +245,23 @@ fn apply(values: LookValues, source: Option<&Path>, cx: &mut App) {
     log::info!("DirectLook appearance: {:?}, {:?}, popup {:?}", settings.theme, settings.backdrop, settings.menu_material);
     cx.set_global(settings);
     settings::apply_component_theme(cx);
+    // Component-backed buttons, inputs and popovers use the same chosen colors
+    // as the native media surfaces; do not leave the toolkit's default blue.
+    use gpui_kit::component::theme::Theme;
+    let black=cx.global::<Settings>().theme==ThemePref::Black;
+    Theme::update(cx,|t|{
+        let mut p=if black{Palette::black()}else if t.mode.is_dark(){Palette::dark()}else{Palette::light()};
+        crate::themes::apply(&mut p);
+        crate::themes::apply_addon(&mut p);
+        t.foreground=p.text;t.muted_foreground=p.text_secondary;t.border=p.border;
+        t.primary=p.accent;t.primary_foreground=p.accent_text;
+        t.button_primary=p.accent;t.button_primary_foreground=p.accent_text;
+        t.button=p.card_bg;t.button_foreground=p.text;
+        t.button_hover=p.hover;t.button_active=p.pressed;
+        t.popover=p.card_bg;t.popover_foreground=p.text;
+        t.selection=p.selection;t.list_hover=p.hover;t.list_active=p.selection;
+        t.danger=p.danger;
+    });
 }
 
 impl Appearance {

@@ -40,7 +40,7 @@ $vs=& $vswhere -latest -products '*' -requires $component -property installation
 if(!$vs){throw "Visual Studio component absent: $component"}
 $vcvars=Join-Path $vs 'VC\Auxiliary\Build\vcvarsall.bat'
 $vcarch=if($Architecture -eq 'arm64'){'arm64'}else{'amd64'}
-$envLines=& cmd.exe /d /s /c ('""'+$vcvars+'" '+$vcarch+' >nul && set"')
+$envLines=& cmd.exe /d /c "call `"$vcvars`" $vcarch >nul && set"
 if($LASTEXITCODE -ne 0){throw 'vcvarsall failed'}
 foreach($line in $envLines){if($line -match '^([^=]+)=(.*)$'){[Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process')}}
 if($env:VSCMD_ARG_TGT_ARCH -ne $Architecture){throw "VC target mismatch: $env:VSCMD_ARG_TGT_ARCH"}
