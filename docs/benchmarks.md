@@ -20,9 +20,26 @@ These figures are from a local stable development executable, not public release
 
 HyperMedia's strength in this test is memory footprint, not superiority on every resource measure.
 
+### First visible video frame
+
+The same December 24 local playback comparison recorded time from launch/file activation until a first detectable colored video picture. Approximate because the harness polls visible pixels, not a hardware presentation timestamp.
+
+| Player | Three sample timings (ms) | Median |
+| --- | --- | ---: |
+| HyperMedia, local stable | 813.0 / 527.2 / 514.2 | 527.2 ms |
+| Screenbox | 1337.3 / 604.2 / 620.9 | 620.9 ms |
+| VLC | Not reliably measured | — |
+| Windows Media Player | Not reliably measured | — |
+
+VLC and Media Player had playback-progress proof sufficient for the RAM measurement but no comparable first-frame pixel timing, so no time or zero is imputed. Results depend on OS caching, codecs, graphics driver and sampling resolution.
+
 ### Audio headline
 
-Separate local full-player test (December 23, 2026), 7.1-channel Ogg Opus, two matched stable playback runs: 34.43 and 34.18 MiB private working-set RAM after the audio memory improvements. Measured on the stable audio build SHA-256 `4F5B5E2652837BF0501119517FBAD3CAE065F5615BE55DC48524DDC3750BA6B0`. Both paired seeks and exact audio tests passed. This is a specific audio workload, not a claim that every audio file uses the same memory. Decoder-only memory is not interchangeable with full-player RAM.
+Separate local full-player test (December 23, 2026), 7.1-channel Ogg Opus, two matched stable playback runs: 34.43 and 34.18 MiB private working-set RAM after the audio memory improvements, compared with 81.68 and 81.31 MiB in the earlier matched HyperMedia build. Measured on the stable audio build SHA-256 `4F5B5E2652837BF0501119517FBAD3CAE065F5615BE55DC48524DDC3750BA6B0`. Both paired seeks and exact audio tests passed. This is a specific audio workload, not a claim that every audio file uses the same memory. Decoder-only memory is not interchangeable with full-player RAM.
+
+### Idle headline
+
+An earlier local stable build SHA-256 `52AC7C4BC6EC09151CDBAAD0D159A67D49F0D6E5217495D47236B10FB8D3ABDC` was measured on December 22, 2026 in an isolated empty Home library, with no media playing. One 8.29-second sample: **24.74 MiB private working set**, 88.22 MiB total resident working set, 73.86 MiB private commit, 16.99 MiB dedicated GPU memory. The headline rounds the private working set to 25 MiB; it is not the total resident working set and is not directly comparable with the video playback headline.
 
 ---
 
