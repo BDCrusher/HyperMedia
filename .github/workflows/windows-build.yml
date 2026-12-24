@@ -1,0 +1,97 @@
+name: Windows x64 and ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Native Windows ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+            runner: windows-latest
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Build and verify native binaries
+        shell: pwsh
+        run: ./scripts/ci-windows-build.ps1 -Architecture '${{ matrix.arch }}' -Target '${{ matrix.target }}'
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: test-evidence-${{ matrix.arch }}
+          path: ci-evidence/
+          if-no-files-found: ignore
+      - name: Upload unverified compiled-only diagnostics
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: unverified-compiled-only-${{ matrix.arch }}
+          path: |
+            target-ci/${{ matrix.target }}/release/directlook.exe
+            target-ci/${{ matrix.target }}/release/hypermedia_lyrics.dll
+          if-no-files-found: ignore
+      - name: Upload tested ZIP
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: hypermedia-windows-${{ matrix.arch }}
+          path: ci-dist/
+          if-no-files-found: error
+          compression-level: 0
+
+  tag-release:
+    name: Attach CI-built ZIPs to version tag
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build-test
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          pattern: hypermedia-windows-*
+          path: release-assets
+      - name: Verify both ZIP hashes and attach to exact tag (pre-release)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $tag=$env:GITHUB_REF_NAME
+          if($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$'){throw 'Release requires vX.Y.Z tag'}
+          $version=$tag.Substring(1)
+          $files=@()
+          foreach($arch in 'x64','arm64'){
+            $dir="release-assets/hypermedia-windows-$arch"
+            $name="hypermedia-$version-$arch.zip"
+            $zip=Join-Path $dir $name
+            $sum="$zip.sha256"
+            $manifest=Join-Path $dir "hypermedia-$version-$arch.json"
+            $m=Get-Content $manifest -Raw|ConvertFrom-Json
+            $digest=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
+            if($m.architecture -ne $arch -or $m.version -ne $version -or $m.commit -ne $env:GITHUB_SHA -or $m.zipSha256 -ne $digest -or $m.zipBytes -ne (Get-Item -LiteralPath $zip).Length -or $m.verification -ne 'native-ci-functional-pass' -or (Get-Content -LiteralPath $sum -Raw).Trim() -ne "$digest  $name"){throw "Release manifest mismatch: $arch"}
+            $files+=@($zip,$sum,$manifest)
+          }
+          # No clobber: a version tag's assets must be immutable.
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if($LASTEXITCODE -eq 0){throw "Release already exists: $tag; refusing to replace versioned bytes"}
+          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --latest=false --title "HyperMedia $tag (test release)" --notes "Built and functionally tested on native Windows x64 and ARM64 runners. ZIPs contain hypermedia.exe and matching optional components, with SHA-256 manifests. This is a test release: real GPU, hardware codec acceleration, broad format/driver compatibility and resource efficiency are not certified by hosted VM tests. Optional external codec/model availability differs by architecture."
+          if($LASTEXITCODE -ne 0){throw 'GitHub release creation failed'}
+

@@ -15,3 +15,7 @@ __pycache__/
 *.pyc
 .vscode/
 .idea/
+target-ci/
+ci-evidence/
+ci-dist/
+ci-package/
