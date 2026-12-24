@@ -11,12 +11,9 @@
 
 > **Early public development.** HyperMedia is being prepared as a standalone Windows player and a potential community add-on for RustyFiles. It is not currently listed in the official add-on catalog. ARM64 and public CI builds remain experimental until verified.
 
-<p align="center"><img src="docs/assets/lyrics-preview.png" alt="HyperMedia displaying synchronized embedded lyrics from a synthetic test file" width="900" /></p>
-<p align="center"><sub>Native synchronized lyrics, shown with a synthetic test fixture.</sub></p>
-
 ## A media player that feels at home
 
-- **Music** — browse your local library, search, queue tracks, create playlists and use the optional offline lyrics engine.
+- **Music** — browse your local library, search, queue tracks, create playlists.
 - **Video** — native and software decoding paths, playback controls, subtitles, frame stepping and hardware acceleration on supported configurations.
 - **Images** — view common and advanced image formats, animated pictures and metadata; convert supported formats locally.
 - **Designed for low overhead** — limited playback caches, on-demand media views, no browser renderer for the main interface, optional support downloaded only when requested.
@@ -30,7 +27,7 @@
 | Windows 11 ARM64 | Native build and CI validation in progress |
 | Windows 10 x64 | Broader compatibility testing pending |
 
-Official public build artifacts will be attached to tagged [GitHub releases](https://github.com/BDCrusher/HyperMedia/releases) by CI once verified. Optional codecs and the embedded lyrics engine are available separately through [project-downloads](https://github.com/BDCrusher/project-downloads/releases). The optional language model is not distributed here.
+Official public build artifacts will be attached to tagged [GitHub releases](https://github.com/BDCrusher/HyperMedia/releases) by CI once verified. Optional format support is available separately through [project-downloads](https://github.com/BDCrusher/project-downloads/releases).
 
 ## Build from source
 
@@ -49,3 +46,4 @@ HyperMedia builds on the MIT-licensed [RustyFiles](https://github.com/gelenmedya
 ## License
 
 See [LICENSE](LICENSE) for the upstream MIT license and each component's accompanying notices for its own terms.
+
