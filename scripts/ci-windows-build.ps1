@@ -54,7 +54,7 @@ $env:CARGO_TARGET_DIR=$targetDir
 $env:CARGO_INCREMENTAL='0'
 $env:CARGO_TERM_COLOR='never'
 # Avoid environment-provided native payloads or pinned URL from the developer machine.
-foreach($key in 'DIRECTLOOK_CODEC_PAYLOAD_DIR','DIRECTLOOK_RAW_HELPER','DIRECTLOOK_HEIF_HELPER','DIRECTLOOK_LIBASS_ARCHIVE','HYPERMEDIA_LYRICS_PACK_SHA256','HYPERMEDIA_LYRICS_PACK_BYTES','HYPERMEDIA_LYRICS_PACK_URL','HYPERMEDIA_LANGUAGE_PACK_SHA256','HYPERMEDIA_LANGUAGE_ZIP_SHA256','RUSTFLAGS','CARGO_ENCODED_RUSTFLAGS'){[Environment]::SetEnvironmentVariable($key,$null,'Process')}
+foreach($key in 'DIRECTLOOK_CODEC_PAYLOAD_DIR','DIRECTLOOK_RAW_HELPER','DIRECTLOOK_HEIF_HELPER','DIRECTLOOK_LIBASS_ARCHIVE','HYPERMEDIA_LYRICS_PACK_SHA256','HYPERMEDIA_LYRICS_PACK_BYTES','HYPERMEDIA_LYRICS_PACK_URL','HYPERMEDIA_LANGUAGE_PACK_SHA256','HYPERMEDIA_LANGUAGE_ZIP_SHA256','RUSTFLAGS','CARGO_ENCODED_RUSTFLAGS'){Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue; if(Test-Path -LiteralPath "Env:$key"){throw "Failed to clear $key"}}
 $packSource=Join-Path $root 'lyrics-pack'
 Push-Location $packSource
 try{
@@ -144,3 +144,4 @@ $sha=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
  scope='Native tests and VM GUI smoke; no real GPU or efficiency certification';optionalCodecs='External optional codec/model coverage not validated'
 }|ConvertTo-Json|Set-Content (Join-Path $dist "hypermedia-$version-$Architecture.json")
 "Native $Architecture compile, tests, application smoke and ZIP PASS: $sha"
+

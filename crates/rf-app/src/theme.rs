@@ -190,7 +190,7 @@ impl Palette {
             let material = light_explorer_uses_material();
             apply_explorer_light(&mut p, window.is_window_active(), material);
         }
-        if crate::settings::solid_backdrop() {
+        if crate::settings::solid_backdrop() && crate::settings::theme_override() != crate::settings::ThemePref::Black {
             // "Solid" material: Windows 11's plain window color instead of Mica
             p.window_bg = if p.dark { hex(0x202020) } else { hex(0xF3F3F3) };
         }

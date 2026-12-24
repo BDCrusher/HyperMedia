@@ -30,6 +30,7 @@ function Smoke([string]$name,[string]$exe,[string[]]$arguments,[string]$lookPath
  $start.UseShellExecute=$false;$start.CreateNoWindow=$true
  foreach($arg in $arguments){$start.ArgumentList.Add($arg)}
  $start.Environment['RUSTYFILES_CONFIG_DIR']=$profile
+ $start.Environment['HYPERMEDIA_PROFILE']=$profile
  $start.Environment['RUSTYFILES_INSTANCE']="ci-$name-$([guid]::NewGuid().ToString('N'))"
  $start.Environment['RUSTYFILES_LOOK_INSTANCE']="ci-look-$name-$([guid]::NewGuid().ToString('N'))"
  $start.Environment['RUSTYFILES_DIALOG_OFF']='1'
@@ -72,3 +73,4 @@ function Smoke([string]$name,[string]$exe,[string[]]$arguments,[string]$lookPath
 Smoke 'standalone' (Join-Path $Package 'hypermedia.exe') @() ''
 Smoke 'rustyfiles-addon' (Join-Path $addonVersion 'hypermedia.exe') @('--theme','dark','--lang','en') $look
 Smoke 'video-open' (Join-Path $Package 'hypermedia.exe') @('--media',$Fixture) '' $true
+
