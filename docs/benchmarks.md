@@ -1,4 +1,32 @@
-# Development playback benchmark
+# Development playback benchmarks
+
+## December 24, 2026 — local stable memory comparison
+
+These figures are from a local stable development executable, not public release packages or every possible configuration. No CPU optimization experiments were enabled for HyperMedia's stable measurements. The test ran on Windows 11 x64 (Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM) using the same silent 1080p60 HEVC Main 10 clip as the December 22 run.
+
+- Stable executable SHA-256: `27CF4E9F0AB9C18FDC42E5F0CB32949742660EF80980059251597CB54F7A12C7`.
+- Fixture SHA-256: `D9783A783EB69136B768D7626073E4FC164A7B87051FEE327F1DB2790C91A0BB`.
+- Visible windows at similar but not identical client dimensions, rotated serial six-second samples with actual playback proof.
+- Three valid samples per HyperMedia, VLC and Screenbox, two for Windows Media Player. One Media Player sample failed the measurement harness and was excluded. Media Player's CPU readings also varied markedly, so this run is not a reliable CPU comparison for that app.
+- RAM is working set (resident physical pages), private commit is committed private virtual memory, and VRAM is dedicated GPU memory, all in MiB. The averages are grouped by player, then rounded for the front page.
+- [Successful trial data](benchmark-2026-12-24.csv) includes the underlying CPU cycle readings as well as memory measurements. CPU cycles measure processor work, not CPU utilization percentage.
+
+| Player | Resident RAM (MiB) | Private commit (MiB) | Dedicated VRAM (MiB) | Valid runs |
+| --- | ---: | ---: | ---: | ---: |
+| HyperMedia, local stable | **113.8** | **247.7** | 160.0 | 3 |
+| VLC | 173.3 | 393.8 | 215.8 | 3 |
+| Screenbox | 235.1 | 408.2 | 195.4 | 3 |
+| Windows Media Player | 250.8 | 314.6 | **123.5** | 2 |
+
+The 52% RAM and 26% VRAM reductions on the front page are rounded ratios from the same table. HyperMedia's strength in this test is memory footprint, not superiority on every resource measure.
+
+### Audio headline
+
+Separate local full-player test (December 23, 2026), 7.1-channel Ogg Opus, two matched stable playback runs: 34.43 and 34.18 MiB private working-set RAM after the audio memory improvements. Measured on the stable audio build SHA-256 `4F5B5E2652837BF0501119517FBAD3CAE065F5615BE55DC48524DDC3750BA6B0`. Both paired seeks and exact audio tests passed. This is a specific audio workload, not a claim that every audio file uses the same memory. Decoder-only memory is not interchangeable with full-player RAM.
+
+---
+
+## December 22, 2026 — historical development comparison
 
 An initial matched workload comparison on Windows 11 x64, measured December 22, 2026. These are historical **development-build** results, not a benchmark of the latest public commit or a claim about every machine or video format.
 
