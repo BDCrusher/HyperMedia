@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/cover-readable.png" alt="HyperMedia, a native Windows media player, showing its OLED photo library" width="100%" />
+  <img src="docs/assets/cover-readable.png" alt="HyperMedia, a native Windows media player, showing its photo library" width="100%" />
   <h1>HyperMedia</h1>
   <p><b>A lightweight media player for Windows.</b><br>
   Music, videos and photos in a single native app, built in Rust.</p>
@@ -38,13 +38,13 @@
 
 ## A closer look
 
-<p align="center"><img src="docs/assets/gallery-readable.png" alt="HyperMedia photo library in OLED black, displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
+<p align="center"><img src="docs/assets/gallery-readable.png" alt="HyperMedia photo library displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
 
-<sub>Image library · OLED theme · <a href="docs/assets/gallery-1080p.png">Full-resolution capture</a>.</sub>
+<sub>Image library</sub>
 
 <p align="center"><img src="docs/assets/photo-viewer-readable.png" alt="HyperMedia photo viewer with native zoom and rotation controls" width="100%"></p>
 
-<sub>Photo viewer · <a href="docs/assets/photo-viewer-1080p.png">Full-resolution capture</a>. Zoom, rotate and browse without leaving the library. <a href="docs/assets/credits.md">Screenshot media credits</a>.</sub>
+<sub>Photo viewer. <a href="docs/assets/credits.md">Media credits</a>.</sub>
 
 ## Playback performance
 
