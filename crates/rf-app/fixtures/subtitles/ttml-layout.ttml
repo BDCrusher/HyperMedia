@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" tts:extent="1280px 720px">
+ <head>
+  <layout>
+   <region xml:id="vertical" tts:origin="10% 12%" tts:extent="31% 52%" tts:writingMode="tbrl"/>
+   <region xml:id="horizontal" tts:origin="52% 13%" tts:extent="42% 26%" tts:textAlign="center"/>
+  </layout>
+ </head>
+ <body><div>
+  <p region="vertical" begin="0.45s" end="1.65s" tts:fontSize="50px" tts:fontFamily="monospace" tts:color="lime">ABCD<br/><span tts:color="cyan">EFGH</span></p>
+  <p region="horizontal" begin="0.45s" end="1.65s" tts:fontSize="43px" tts:color="magenta" tts:fontFamily="monospace"><span tts:ruby="container"><span tts:ruby="base">NATIVE</span><span tts:ruby="text" tts:color="yellow">RUBY</span></span></p>
+ </div></body>
+</tt>

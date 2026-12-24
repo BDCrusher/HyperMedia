@@ -1,0 +1,19 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 360
+LayoutResX: 640
+LayoutResY: 360
+ScaledBorderAndShadow: yes
+YCbCr Matrix: None
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,56,&H0000FF00,&H0000A5FF,&H00100010,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:04.50,Default,,0,0,0,,{\an5\pos(320,126)\kf400}KARAOKE SWEEP
+Dialogue: 1,0:00:00.50,0:00:04.50,Default,,0,0,0,,{\an7\pos(0,0)\1c&HFFFF00&\clip(m 110 200 b 260 200 260 330 110 330 b 45 330 45 200 110 200)\p1}m 0 0 l 640 0 640 360 0 360
+Dialogue: 0,0:00:00.50,0:00:04.50,Default,,0,0,0,,{\an5\pos(450,245)\fscx100\frx30\frz-12\1c&HFF00FF&\blur2}TILT
+

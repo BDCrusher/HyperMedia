@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling"
+    xmlns:smpte="http://www.smpte-ra.org/schemas/2052-1/2010/smpte-tt" tts:extent="960px 540px">
+ <head>
+  <metadata><smpte:image xml:id="graphic" imagetype="PNG" encoding="Base64">iVBORw0KGgoAAAANSUhEUgAAAHgAAAAoCAYAAAA16j4lAAAAg0lEQVR4nO3RQQ3AMBADwXApf25h0BLo/6LNjGQAK68FAAAA/NrPfqd2Q+NE7zHxNzQ6ON7o4Hijg+ONDo43Ojje6OB4o4PjjQ6ONzo43ujgeKOD440Ojjc6ON7o4Hijg+ONDo43Ojje6OB4o4PjjQ6ONzo43ujgeKOD443jBwMAAPR9YTwY0Di8wOgAAAAASUVORK5CYII=</smpte:image></metadata>
+  <layout>
+   <region xml:id="caption" tts:origin="96px 54px" tts:extent="240px 80px"/>
+   <region xml:id="other" tts:origin="576px 270px" tts:extent="240px 80px"/>
+  </layout>
+ </head>
+ <body>
+  <div begin="0.45s" end="1.35s" region="caption" smpte:backgroundImage="#graphic"/>
+  <div begin="1.55s" end="2.25s" region="other"><image type="image/png" src="#graphic"/></div>
+ </body>
+</tt>

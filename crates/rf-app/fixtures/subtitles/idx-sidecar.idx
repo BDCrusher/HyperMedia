@@ -1,0 +1,8 @@
+# VobSub index file, v7 (do not modify this line!)
+size: 720x480
+palette: 000000, ffffff, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000, 000000
+langidx: 2
+id: en, index: 2
+timestamp: 00:00:00:500, filepos: 000000000
+id: fr, index: 3
+timestamp: 00:00:00:500, filepos: 000000800

@@ -1,0 +1,19 @@
+[package]
+name = "filmcraft-aac"
+description = "Clean-room AAC-LC encoder and decoder (ISO/IEC 14496-3)"
+version = "0.8.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+
+[features]
+default = []
+rayon = ["dep:rayon"]
+
+[dependencies]
+filmcraft-bitstream = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+thiserror = "2"
+rayon = { version = "1", optional = true }
+
+[dev-dependencies]
+filmcraft-testkit = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }

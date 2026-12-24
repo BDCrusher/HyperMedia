@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:tts="http://www.w3.org/ns/ttml#styling" tts:extent="1280px 720px" xml:lang="ja">
+ <head>
+  <styling>
+   <style xml:id="combine" tts:textCombine="all" tts:color="cyan"/>
+   <style xml:id="reading" tts:ruby="text" tts:rubyPosition="after" tts:color="yellow"/>
+  </styling>
+  <layout>
+   <region xml:id="right" tts:writingMode="tbrl"><style tts:position="right 10vw top 12vh"/><style tts:extent="26vw 62vh"/></region>
+   <region xml:id="left" tts:textAlign="center" tts:displayAlign="after"><style tts:position="left 8vw top 8vh"/><style tts:extent="42vw 31vh"/></region>
+  </layout>
+ </head>
+ <body><div>
+  <p begin="0.45s" end="2.25s" tts:fontFamily="monospace" tts:fontSize="56px" tts:textOutline="black 2px" tts:color="lime"><span region="right">A<span style="combine">12</span>日。</span></p>
+  <p region="left" begin="0.45s" end="2.25s" tts:fontSize="50px" tts:lineHeight="1.4em" tts:rubyReserve="after 62%" tts:fontFamily="monospace" tts:color="magenta">Q<span tts:ruby="container"><span tts:ruby="base">日本</span><span begin="650ms" style="reading">にほん</span></span>Z</p>
+ </div></body>
+</tt>

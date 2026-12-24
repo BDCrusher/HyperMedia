@@ -1,0 +1,69 @@
+[package]
+name = "rf-win"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+jxl-frame = "=0.13.3"
+jxl-color = "=0.11.0"
+jxl-coding = "=1.0.1"
+image = { workspace = true, features = ["png", "jpeg", "gif", "webp", "bmp", "ico", "tiff", "tga", "qoi", "exr", "hdr", "dds", "pnm"] }
+image-webp = "=0.2.5"
+webp-rust = "=0.5.0"
+tiff = "=0.11.3"
+libjpeg-turbo-rs = "=0.10.1"
+png = "=0.18.1"
+moxcms = "0.8.1"
+jxl = "=0.8.0"
+jxl-oxide = { version = "=0.12.6", default-features = false }
+jxl-render = "=0.12.4"
+brotli-decompressor = "5.0"
+jxl-oxide-common = "1.0"
+jxl-image = "0.13"
+jxl-bitstream = "1.1"
+exr = { version = "=1.74.2", default-features = false }
+flate2.workspace = true
+filmcraft-av1 = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+filmcraft-codecs.workspace = true
+filmcraft-color.workspace = true
+filmcraft-frame.workspace = true
+filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+filmcraft-dng = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+fast_image_resize = { version = "6.2", features = ["only_u8x4"] }
+resvg = { version = "0.46", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+kamadak-exif = "0.6"
+psd = "0.3"
+# design files' own pictures are ZIP entries (CorelDRAW, Krita, Sketch…): see design.rs
+zip.workspace = true
+roxmltree = "0.20"
+encoding_rs = "0.8"
+rf-core.workspace = true
+# the pure rules and the real taskbar-window code of hiding Explorer's taskbar (taskbar_hide.rs); the watchdog crate is tiny (std + windows)
+rf-shellguard = { path = "../rf-shellguard" }
+anyhow.workspace = true
+thiserror.workspace = true
+log.workspace = true
+parking_lot.workspace = true
+smallvec.workspace = true
+crossbeam-channel.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-collections.workspace = true
+notify.workspace = true
+windows-registry = "0.6"
+rayon.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+md-5.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+crc32fast.workspace = true
+# the compound files of the jump lists (jumplists/), read from bytes held in memory; the crate's writer is used by tests only
+cfb = "0.14"
+
+[dev-dependencies]
+# the glass_shot example reads and writes pictures
+png = "0.18"

@@ -1,0 +1,81 @@
+[package]
+name = "rf-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "rustyfiles"
+path = "src/main.rs"
+
+[[bin]]
+name = "directlook"
+path = "src/bin/directlook.rs"
+
+[dependencies]
+filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+filmcraft-mpegts = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+filmcraft-matroska = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
+# the speed test asks rustyfiles.com for a short result link (already in the tree through velopack)
+ureq = "3.5"
+# DirectLook: on-demand local Chromecast discovery and Cast V2 transport.
+mdns-sd = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
+sha2.workspace = true
+zip.workspace = true
+rf-core.workspace = true
+rf-win.workspace = true
+# the Open/Save dialog request types (the DLL itself is a separate build output)
+rf-dialog = { path = "../rf-dialog" }
+# installer and auto-update (GitHub Releases)
+velopack = "=1.2.161"
+rf-archive.workspace = true
+rf-nearby.workspace = true
+rf-player.workspace = true
+rustdecoder.workspace = true
+gpui-kit.workspace = true
+anyhow.workspace = true
+log.workspace = true
+env_logger = "0.11"
+# Our fork (github.com/gelenmedya/gpui-pre-windows, hybrid GPU/CPU renderer); `gpui_windows::hybrid` is the public API.
+gpui-pre-windows = "0.3.11"
+parking_lot.workspace = true
+syntect = { version = "5", default-features = false, features = ["default-fancy"] }
+smallvec.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# font previews and freedesktop SVG icon packs (resvg is already in the tree through rf-win)
+ttf-parser = "0.25"
+resvg = { version = "0.46", default-features = false, features = ["text", "system-fonts", "memmap-fonts", "raster-images"] }
+# DirectLook: e-mail (.eml) previews
+mail-parser = "1.0"
+toml.workspace = true
+dirs.workspace = true
+crossbeam-channel.workspace = true
+futures.workspace = true
+image = { workspace = true, features = ["avif"] }
+kamadak-exif = "0.6"
+roxmltree = "0.20"
+moxcms = "0.8.1"
+tiff = "0.11"
+png = "0.18"
+raw-window-handle.workspace = true
+windows-registry = "0.6"
+chrono.workspace = true
+windows = { workspace = true, features = ["Media_MediaProperties", "Media_Transcoding"] }
+unicode-bidi = "0.3"
+unicode-segmentation = "1"
+unicode-vo = "0.1.0"
+rustybuzz = "0.20.1"
+
+flate2.workspace = true
+zstd.workspace = true
+opus-pure = "=0.2.6"
+
+[dev-dependencies]
+memchr = "2"
+
+[build-dependencies]
+embed-resource = "3"
+
