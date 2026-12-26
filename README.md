@@ -21,9 +21,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/BDCrusher/HyperMedia/releases"><img alt="View releases" src="https://img.shields.io/badge/View%20releases-FF873E?style=for-the-badge&logo=windows11&logoColor=white"></a>
+  <a href="https://github.com/BDCrusher/HyperMedia/releases/tag/v0.1.2"><img alt="View releases" src="https://img.shields.io/badge/View%20releases-FF873E?style=for-the-badge&logo=windows11&logoColor=white"></a>
   <a href="#build-from-source"><img alt="Build from source" src="https://img.shields.io/badge/Build%20from%20source-232326?style=for-the-badge&logo=rust&logoColor=white"></a>
-  <br><sub>Public release packages are not available yet.</sub>
+  <br><sub>v0.1.2 test release · native x64 and ARM64</sub>
 </p>
 
 ## How fast
@@ -82,7 +82,15 @@ _The viewer, with a clean media canvas and direct controls. [Media credits](docs
 
 ## Install
 
-See the [releases page](https://github.com/BDCrusher/HyperMedia/releases). The tagged x64 installer and architecture-specific portable ZIPs are being tested. They will be available after the checks pass. Normal standalone setup does not require administrator privileges.
+[HyperMedia v0.1.2](https://github.com/BDCrusher/HyperMedia/releases/tag/v0.1.2) is available as a test release.
+
+| Download | Package |
+|---|---|
+| [Windows x64](https://github.com/BDCrusher/HyperMedia/releases/download/v0.1.2/hypermedia-0.1.2-x64-setup.exe) | Standalone installer |
+| [Windows x64](https://github.com/BDCrusher/HyperMedia/releases/download/v0.1.2/hypermedia-0.1.2-x64.zip) | Portable ZIP |
+| [Windows ARM64](https://github.com/BDCrusher/HyperMedia/releases/download/v0.1.2/hypermedia-0.1.2-arm64.zip) | Native portable ZIP |
+
+All three packages were built and checked by public CI from the version tag; SHA-256 files are available on the release page. Normal standalone setup does not require administrator privileges.
 
 ## Build from source
 
@@ -144,10 +152,10 @@ docs/           Benchmark notes and showcase assets
 
 | Platform | Status |
 |---|---|
-| Windows 11 · x64 | Local playback, speed test, setup and appearance verification passed; tagged CI running |
-| Windows 11 · ARM64 | Previous revision passed native CI; tagged CI running, real-device GPU testing remains |
+| Windows 11 · x64 | Local playback, speed test, setup and appearance verification passed; v0.1.2 native CI passed |
+| Windows 11 · ARM64 | v0.1.2 native CI passed; real-device GPU testing remains |
 | Windows 10 | Compatibility not fully verified |
-| Public downloads | Pending |
+| Public downloads | [v0.1.2 test release](https://github.com/BDCrusher/HyperMedia/releases/tag/v0.1.2) |
 
 See the [native build history](https://github.com/BDCrusher/HyperMedia/actions). Automated checks are not a substitute for real-device or format-specific testing.
 
