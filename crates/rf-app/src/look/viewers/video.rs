@@ -1166,10 +1166,10 @@ impl MediaView {
             let backdrop = if embedded { cover.as_ref().and_then(|cover| {
                 // Blur once when the cover arrives. A cropped square texture keeps the drift
                 // and cover proportions faithful without rendering a full-window live blur.
-                let pixels = ::image::RgbaImage::from_raw(cover.width, cover.height, cover.data.clone())?;
+                let pixels = ::image::ImageBuffer::<::image::Rgba<u8>, &[u8]>::from_raw(cover.width,cover.height,cover.data.as_slice())?;
                 let edge = cover.width.min(cover.height);
-                let square = ::image::imageops::crop_imm(&pixels, (cover.width - edge) / 2, (cover.height - edge) / 2, edge, edge).to_image();
-                let tiny = ::image::imageops::resize(&square, 192, 192, ::image::imageops::FilterType::Triangle);
+                let square = ::image::imageops::crop_imm(&pixels, (cover.width - edge) / 2, (cover.height - edge) / 2, edge, edge);
+                let tiny = ::image::imageops::resize(&*square, 192, 192, ::image::imageops::FilterType::Triangle);
                 let data = ::image::imageops::blur(&tiny, 12.5).into_raw();
                 bgra_image(192, 192, data)
             }) } else { None };
@@ -1972,6 +1972,23 @@ impl MediaView {
         self.set_volume(volume, cx);
     }
 
+    pub(crate) fn report_memory_metrics(&self) {
+        if !diag::enabled(){return}
+        if let Some(player)=&self.player{player.report_memory_metrics();}
+        else{
+            for key in ["memory.container_sample_tables_heap_bytes","memory.audio_packet_index_heap_bytes","memory.video_presentation_index_heap_bytes",
+                "memory.native_decode_order_heap_bytes","memory.video_queue_cpu_referenced_bytes","memory.video_queue_metadata_heap_bytes","memory.video_current_cpu_referenced_bytes"]{
+                diag::gauge(key,0);
+            }
+        }
+        fn bytes(image:&Option<Arc<RenderImage>>)->u64 { image.as_ref().and_then(|v|v.as_bytes(0)).map_or(0,|b|b.len() as u64) }
+        diag::gauge("memory.video_visual_current_pixels_bytes",bytes(&self.image));
+        diag::gauge("memory.video_visual_previous_pixels_bytes",bytes(&self.previous));
+        diag::gauge("memory.music_cover_pixels_bytes",bytes(&self.cover));
+        diag::gauge("memory.music_backdrop_pixels_bytes",bytes(&self.music_backdrop));
+        diag::gauge("memory.music_waveform_heap_bytes",self.wave.capacity().saturating_mul(std::mem::size_of::<f32>()) as u64);
+    }
+
     pub(crate) fn music_artwork(&self) -> Option<(Option<Arc<RenderImage>>, Option<Arc<RenderImage>>)> {
         (self.music_art_ready || self.failed()).then(|| (self.cover.clone(), self.music_backdrop.clone()))
     }
@@ -2645,3 +2662,22 @@ impl MediaView {
 
 
 
+
+#[cfg(test)]
+mod borrowed_backdrop_tests {
+    use image::{RgbaImage,Rgba,ImageBuffer,imageops};
+    #[test]
+    fn borrowed_crop_and_resize_match_previous_owned_copies() {
+        for (w,h) in [(400u32,400u32),(400,200),(197,400),(1,1),(403,401)] {
+            let cover=RgbaImage::from_fn(w,h,|x,y|Rgba([(x*3+y) as u8,(y*11+x) as u8,(x^y) as u8,((x+y)%255) as u8]));
+            let edge=w.min(h);
+            let old=RgbaImage::from_raw(w,h,cover.as_raw().clone()).unwrap();
+            let square=imageops::crop_imm(&old,(w-edge)/2,(h-edge)/2,edge,edge).to_image();
+            let old=imageops::blur(&imageops::resize(&square,192,192,imageops::FilterType::Triangle),12.5);
+            let borrowed=ImageBuffer::<Rgba<u8>,&[u8]>::from_raw(w,h,cover.as_raw().as_slice()).unwrap();
+            let view=imageops::crop_imm(&borrowed,(w-edge)/2,(h-edge)/2,edge,edge);
+            let new=imageops::blur(&imageops::resize(&*view,192,192,imageops::FilterType::Triangle),12.5);
+            assert_eq!(old.into_raw(),new.into_raw(),"{w}×{h}");
+        }
+    }
+}

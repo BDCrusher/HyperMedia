@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
-const MAX_KEYS: usize = 192;
+const MAX_KEYS: usize = 256; // includes on-demand memory breakdown; still bounded
 const TIMING_WINDOW: usize = 384;
 static ACTIVE: AtomicU64 = AtomicU64::new(0);
 static NEXT: AtomicU64 = AtomicU64::new(1);

@@ -99,11 +99,12 @@ impl OggSource {
             }
             _ => {
                 static INDEXED:std::sync::OnceLock<bool>=std::sync::OnceLock::new();
-                let indexed=if *INDEXED.get_or_init(||std::env::var_os("HYPERMEDIA_TEST_AUDIO_VORBIS_INDEX").as_deref()==Some(std::ffi::OsStr::new("1"))){
-                    VorbisIndexed::try_open(&file,&bytes,stream)?
+                let indexed=if *INDEXED.get_or_init(||std::env::var_os("HYPERMEDIA_TEST_AUDIO_VORBIS_INDEX").as_deref()!=Some(std::ffi::OsStr::new("0"))){
+                    VorbisIndexed::try_open(&file,&bytes,stream).unwrap_or_else(|e|{log::warn!("Vorbis index unavailable: {e}");None})
                 }else{None};
                 if let Some(index)=indexed {
                     let (rate,ch)=(index.rate,index.ch as u32);
+                    if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: rusty-vorbis-indexed");}
                     (Kind::VorbisIndexed(index),rate,ch,"Vorbis")
                 }else{
                     let (rate,samples)=decode_vorbis(&file,&bytes,stream)?;
@@ -161,7 +162,7 @@ impl OggSource {
         let tuned=crate::audio_checkpoint::tuned_ogg_opus_group(head.channels,head.mapping_family);
         let replay = if tuned.is_some() || default_opus || crate::audio_checkpoint::opus_enabled() {
             let decoder = st.decoder.as_ref().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?;
-            if let Some(group)=tuned {st.history.record_tuned(i,0,&data,decoder,reset,false,group)} else {st.history.record_common_opus(i, 0, &data, decoder, reset, default_opus)}
+            if let Some(group)=tuned {st.history.record_tuned(i,0,&data,decoder,reset,false,group)} else {if default_opus && decoder.is_fast_opus() && default_fast_opus_group(){st.history.record_tuned(i,0,&data,decoder,reset,false,192)}else{st.history.record_common_opus(i, 0, &data, decoder, reset, default_opus)}}
         } else { None };
         let r = st.decoder.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?.decode(&data, 0);
         if r.is_ok() { st.history.commit(i, replay); }
@@ -183,21 +184,24 @@ impl OggSource {
 
 /// Decode a Vorbis stream fully, aligned to its granule positions.
 fn decode_vorbis(file: &OggFile, bytes: &crate::Src, s: usize) -> crate::Result<(u32, Vec<Vec<f32>>)> {
-    use symphonia::core::codecs::CODEC_TYPE_VORBIS;
+    decode_vorbis_backend(file, bytes, s, true).or_else(|_| decode_vorbis_backend(file, bytes, s, false))
+}
+
+fn decode_vorbis_backend(file: &OggFile, bytes: &crate::Src, s: usize, allow_fast: bool) -> crate::Result<(u32, Vec<Vec<f32>>)> {
     let st = &file.streams[s];
     if st.headers.len() < 3 {
         return Err(CodecError::Decode("Vorbis: missing header packets".into()));
     }
     let vi = filmcraft_ogg::VorbisInfo::parse(&st.headers[0]).ok_or_else(|| CodecError::Decode("Vorbis: bad identification header".into()))?;
-    let mut extra = st.headers[0].clone();
-    extra.extend_from_slice(&st.headers[2]);
-    let mut dec = PacketDecoder::new(CODEC_TYPE_VORBIS, vi.sample_rate, Some(extra))?;
+    let mut dec = PacketDecoder::vorbis_ogg(&st.headers, vi.sample_rate, allow_fast)?;
     let ch = vi.channels.max(1) as usize;
     let mut out: Vec<Vec<f32>> = vec![Vec::new(); ch];
     let mut lead: Option<i64> = None;
     for (i, p) in st.packets.iter().enumerate() {
         let data = file.read_packet(bytes, s, i).map_err(|e| CodecError::Container(e.to_string()))?;
-        if let Ok(pcm) = dec.decode_owned(data, 0) {
+        let decoded=dec.decode_owned(data,0);
+        if dec.is_fast_vorbis() && decoded.is_err() { return Err(CodecError::Decode("fast Vorbis packet failed; replay using baseline".into())); }
+        if let Ok(pcm) = decoded {
             for (c, o) in out.iter_mut().enumerate() {
                 if let Some(src) = pcm.get(c) {
                     o.extend_from_slice(src);
@@ -241,25 +245,30 @@ struct VorbisIndexed {
     lead: usize,
     spans: Vec<VorbisSpan>,
     window: Mutex<VorbisWindow>,
+    fallback: Mutex<Option<(u32,Vec<Vec<f32>>)>>,
 }
 impl VorbisIndexed {
     fn try_open(file: &OggFile, bytes: &crate::Src, stream: usize) -> crate::Result<Option<Self>> {
-        use symphonia::core::codecs::CODEC_TYPE_VORBIS;
-        let st=&file.streams[stream];
+            let st=&file.streams[stream];
         if st.headers.len()<3 {return Ok(None)}
         let Some(vi)=filmcraft_ogg::VorbisInfo::parse(&st.headers[0]) else{return Ok(None)};
-        let mut extra=st.headers[0].clone();
-        extra.extend_from_slice(&st.headers[2]);
-        let mut dec=PacketDecoder::new(CODEC_TYPE_VORBIS,vi.sample_rate,Some(extra))?;
+        let mut dec=PacketDecoder::vorbis_ogg(&st.headers,vi.sample_rate,true)?;
+        if !dec.is_fast_vorbis(){return Ok(None)}
         let ch=vi.channels.max(1) as usize;
         let mut raw=0usize;
         let mut lead=None;
         let mut spans=Vec::new();
+        let header_index=std::env::var_os("HYPERMEDIA_TEST_VORBIS_HEADER_INDEX").as_deref()!=Some(std::ffi::OsStr::new("0"));
         for (i,p) in st.packets.iter().enumerate() {
             let data=file.read_packet(bytes,stream,i).map_err(|e|CodecError::Container(e.to_string()))?;
-            let Ok(pcm)=dec.decode_owned(data,0) else{return Ok(None)};
-            if pcm.len()!=ch || pcm.iter().any(|s|s.len()!=pcm[0].len()){return Ok(None)}
-            let n=pcm[0].len();
+            let n = if header_index && let Some(n)=dec.fast_vorbis_packet_frames(&data) {
+                let Ok(n)=n else{return Ok(None)};
+                if i==0 {0} else {n}
+            } else {
+                let Ok(pcm)=dec.decode_owned(data,0) else{return Ok(None)};
+                if pcm.len()!=ch || pcm.iter().any(|s|s.len()!=pcm[0].len()){return Ok(None)}
+                pcm[0].len()
+            };
             if n!=0 {
                 spans.push(VorbisSpan{packet:i,start:raw,len:n});
                 raw=raw.checked_add(n).ok_or_else(||CodecError::Decode("Vorbis sample count overflow".into()))?;
@@ -272,7 +281,7 @@ impl VorbisIndexed {
         let mut count=raw-lead;
         if st.saw_eos && let Some(g)=st.last_granule {count=count.min(g.max(0) as usize);}
         dec.reset();
-        Ok(Some(Self{rate:vi.sample_rate,ch,count,lead,spans,window:Mutex::new(VorbisWindow{decoder:dec,last:None,hot:Default::default()})}))
+        Ok(Some(Self{rate:vi.sample_rate,ch,count,lead,spans,window:Mutex::new(VorbisWindow{decoder:dec,last:None,hot:Default::default()}),fallback:Mutex::new(None)}))
     }
     fn packet(&self,source:&OggSource,w:&mut VorbisWindow,i:usize)->crate::Result<Arc<Vec<Vec<f32>>>> {
         if let Some((_,pcm))=w.hot.iter().find(|(n,_)|*n==i){return Ok(pcm.clone())}
@@ -318,6 +327,10 @@ impl VorbisIndexed {
         Ok(out)
     }
 }
+fn default_fast_opus_group()->bool {
+    static DEFAULT:std::sync::OnceLock<bool>=std::sync::OnceLock::new();
+    *DEFAULT.get_or_init(||std::env::var_os("HYPERMEDIA_TEST_AUDIO_CHECKPOINT_GROUP").is_none())
+}
 fn opus_span_copy_enabled(channels: usize, family: u8)->bool {
     static DISABLED:std::sync::OnceLock<bool>=std::sync::OnceLock::new();
     family==1 && matches!(channels,6|8) && !*DISABLED.get_or_init(||std::env::var_os("HYPERMEDIA_TEST_OGG_OPUS_SPAN_COPY_OFF").as_deref()==Some(std::ffi::OsStr::new("1")))
@@ -334,7 +347,20 @@ impl MediaSource for OggSource {
     fn audio(&self, start: i64, frames: usize, sample_rate: u32) -> Result<AudioBuffer, MediaError> {
         let (head, timing, state) = match &self.kind {
             Kind::Pcm { rate, samples } => return Ok(read_resampled(samples, *rate, start, frames, sample_rate)),
-            Kind::VorbisIndexed(index) => return index.read(self,start,frames,sample_rate),
+            Kind::VorbisIndexed(index) => {
+                let mut fallback=index.fallback.lock().unwrap_or_else(|e|e.into_inner());
+                if let Some((rate,samples))=fallback.as_ref(){return Ok(read_resampled(samples,*rate,start,frames,sample_rate))}
+                match index.read(self,start,frames,sample_rate) {
+                    Ok(buf)=>return Ok(buf),
+                    Err(e)=>{
+                        log::warn!("Vorbis indexed packet invalid; reverting to baseline: {e}");
+                        if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: vorbis-baseline-fallback");}
+                        let (rate,samples)=decode_vorbis_backend(&self.file,&self.bytes,self.stream,false).map_err(MediaError::from)?;
+                        let buf=read_resampled(&samples,rate,start,frames,sample_rate);
+                        *fallback=Some((rate,samples));return Ok(buf)
+                    }
+                }
+            },
             Kind::Opus { head, timing, state } => (head, timing, state),
         };
         let ch = head.channels.max(1);

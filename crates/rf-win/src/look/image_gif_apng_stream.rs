@@ -198,11 +198,45 @@ impl GifApngStream {
     }
 }
 
+enum WorkerFrames {
+    Rust(Frames<'static>),
+    Wuffs(super::gif_native::WuffsGif),
+}
+impl WorkerFrames {
+    fn next(&mut self,show:bool,max_side:u32)->anyhow::Result<Option<Option<Frame>>> {
+        match self {
+            Self::Wuffs(native)=>native.next(show,max_side),
+            Self::Rust(frames)=>{
+                let Some(frame)=frames.next() else{return Ok(None)};
+                let frame=frame?;
+                if !show{return Ok(Some(None))}
+                let (n,d)=frame.delay().numer_denom_ms();
+                let delay=if d==0{100}else{(n/d).max(20)};
+                Ok(Some(Some((to_bgra(shrink(frame.into_buffer(),max_side)),delay))))
+            }
+        }
+    }
+}
+fn worker_decoder(file:&File,info:Info,allow_native:bool)->anyhow::Result<(WorkerFrames,AnimationColor,Vec<(String,String)>)>{
+    let (frames,color,exif)=open_decoder(file,info)?;
+    if allow_native && matches!(info.codec,Codec::Gif) {
+        // Drop the old buffered reader before rewinding the shared File handle.
+        drop(frames);
+        if let Ok(native)=super::gif_native::WuffsGif::open(file,info.width,info.height) {
+            return Ok((WorkerFrames::Wuffs(native),color,exif))
+        }
+        let (frames,color,exif)=open_decoder(file,info)?;
+        return Ok((WorkerFrames::Rust(frames),color,exif))
+    }
+    Ok((WorkerFrames::Rust(frames),color,exif))
+}
+
 struct Worker {
     file: File,
     info: Info,
     max_side: u32,
-    frames: Option<Frames<'static>>,
+    frames: Option<WorkerFrames>,
+    native_allowed: bool,
     color: AnimationColor,
     cursor: usize,
     cache: VecDeque<(usize, Frame)>,
@@ -215,13 +249,15 @@ impl Worker {
         info: Info,
         max_side: u32,
     ) -> anyhow::Result<(Self, Vec<(String, String)>)> {
-        let (frames, color, exif) = open_decoder(&file, info)?;
+        let native_allowed = super::gif_native::enabled();
+        let (frames, color, exif) = worker_decoder(&file, info, native_allowed)?;
         Ok((
             Self {
                 file,
                 info,
                 max_side,
-                frames: Some(frames),
+                frames: Some(frames), 
+                native_allowed,
                 color,
                 cursor: 0,
                 cache: VecDeque::new(),
@@ -245,38 +281,37 @@ impl Worker {
         if index < self.cursor || self.frames.is_none() {
             // File clones share a cursor; drop the old buffered reader before rewinding.
             self.frames = None;
-            let (frames, color, _) = open_decoder(&self.file, self.info)?;
+            let (frames, color, _) = worker_decoder(&self.file, self.info, self.native_allowed)?;
             self.frames = Some(frames);
             self.color = color;
             self.cursor = 0;
         }
-        let frame = loop {
-            if cancelled() {
-                return Ok(None);
-            }
-            let next = self.frames.as_mut().unwrap().next();
-            let frame = match next {
-                Some(Ok(frame)) => frame,
-                error => {
-                    self.frames = None;
-                    if let Some(Err(error)) = error {
-                        return Err(error.into());
-                    }
-                    bail!("Animation ended before its declared frame count");
+        let (mut bgra,delay) = loop {
+            if cancelled() { return Ok(None); }
+            let at=self.cursor;
+            let shown=at==index;
+            let native=matches!(self.frames.as_ref(),Some(WorkerFrames::Wuffs(_)));
+            let next=self.frames.as_mut().context("Animation decoder missing")?.next(shown,self.max_side);
+            match next {
+                Ok(Some(frame))=>{
+                    self.cursor+=1;
+                    if shown { break frame.context("Animation did not produce requested frame")?; }
                 }
-            };
-            let at = self.cursor;
-            self.cursor += 1;
-            if at == index {
-                break frame;
+                result=>{
+                    self.frames=None;
+                    if native {
+                        // Replay through the prior decoder on malformed or unsupported GIFs.
+                        self.native_allowed=false;
+                        let (frames,color,_)=worker_decoder(&self.file,self.info,false)?;
+                        self.frames=Some(frames);self.color=color;self.cursor=0;
+                    }else{
+                        if let Err(error)=result {return Err(error)}
+                        bail!("Animation ended before its declared frame count")
+                    }
+                }
             }
         };
-        if cancelled() {
-            return Ok(None);
-        }
-        let (n, d) = frame.delay().numer_denom_ms();
-        let delay = if d == 0 { 100 } else { (n / d).max(20) };
-        let mut bgra = to_bgra(shrink(frame.into_buffer(), self.max_side));
+        if cancelled() {return Ok(None)}
         self.color.apply_bgra(&mut bgra.data);
         if bgra.data.len() <= MAX_CACHE {
             let len = bgra.data.len();

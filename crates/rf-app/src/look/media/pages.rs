@@ -62,7 +62,7 @@ impl SongSort {
 enum SettingsSection {
     #[default]
     Overview,
-    Playback, Music, Library, Controls, Windows, Conversion, Advanced, Performance, Diagnostics, About, LyricsPack, Lyrics, Theme,
+    Playback, Music, Library, Controls, Windows, Conversion, Advanced, Performance, Diagnostics, About, LyricsPack, Lyrics, Theme, Comparison,
 }
 
 impl SettingsSection {
@@ -71,7 +71,7 @@ impl SettingsSection {
     }
     fn parent(self) -> Self {
         match self {
-            Self::Performance | Self::Diagnostics | Self::LyricsPack => Self::Advanced,
+            Self::Performance | Self::Diagnostics | Self::LyricsPack | Self::Comparison => Self::Advanced,
             _ => Self::Overview,
         }
     }
@@ -94,6 +94,7 @@ const ADVANCED_CATEGORIES: &[(SettingsSection, L, &str, &str)] = &[
     (SettingsSection::LyricsPack, L::Music, "Embedded lyrics", "Optional offline lyrics reader"),
     (SettingsSection::Performance, L::Settings, "Performance", "Optional features that use more memory"),
     (SettingsSection::Diagnostics, L::Activity, "Testing and diagnostics", "Collect playback and resource measurements"),
+    (SettingsSection::Comparison, L::Activity, "Speed test", "Compare installed media players and photo viewers"),
 ];
 
 #[derive(Clone, PartialEq, Eq)]
@@ -1289,6 +1290,7 @@ impl MediaApp {
             self.shortcuts.cancel_recording();
         }
         self.layout.settings_section = section.visible(self.lyrics_pack_available()); self.record_location_change(before);
+        if section == SettingsSection::Comparison { self.comparison_prepare(cx); }
         cx.notify();
     }
 
@@ -1563,6 +1565,7 @@ impl MediaApp {
             Conversion => self.conversion_settings(p, cx),
             Performance => self.preview_performance_settings(p, cx),
             Diagnostics => self.diagnostics_settings(p, cx),
+            Comparison => self.comparison_settings(p, cx),
             About => v_flex().gap_2().p_3().rounded(crate::theme::RADIUS_SM).border_1().border_color(p.border)
                 .bg(p.tile_bg).child("HyperMedia").child(secondary(
                     format!("Version {}", env!("CARGO_PKG_VERSION")), p)),

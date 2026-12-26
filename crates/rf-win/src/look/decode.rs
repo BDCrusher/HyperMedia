@@ -9,6 +9,8 @@ use image::{AnimationDecoder, DynamicImage, ImageDecoder, RgbaImage};
 use crate::thumbs::Bgra;
 use rf_core::diagnostics as diag;
 
+#[path = "image_vio_jpeg.rs"]
+mod vio_jpeg;
 #[path = "image_routes.rs"]
 pub(super) mod routes;
 #[path = "svg_motion.rs"]
@@ -27,6 +29,10 @@ pub(super) mod color;
 mod color_wic;
 #[path = "image_frame_export.rs"]
 mod frame_export;
+#[path = "image_thumbnail_triangle.rs"]
+mod thumbnail_triangle;
+#[path = "image_webp_native.rs"]
+mod webp_native;
 #[path = "image_webp_stream.rs"]
 mod webp_stream;
 pub use webp_stream::WebpStream;
@@ -37,6 +43,8 @@ pub use jxl_stream::JxlStream;
 #[path = "jxl_progressive.rs"]
 mod jxl_progressive;
 pub use jxl_progressive::decode_first as decode_progressive_jxl;
+#[path = "image_gif_native.rs"]
+mod gif_native;
 #[path = "image_gif_apng_stream.rs"]
 mod gif_apng_stream;
 pub(super) use gif_apng_stream::{apng16_source_hint, visit_native_apng16, visit_native_apng16_through};
@@ -275,7 +283,13 @@ fn with_image_crate_oriented(
     };
     let img = {
         let _span = diag::Span::new("image.decode_and_orient_cpu");
-        orient(DynamicImage::from_decoder(dec)?, orientation)
+        let img = if format == image::ImageFormat::WebP && let Some(rgba) = webp_native::decode(bytes, dec.dimensions()) {
+            diag::label("image.decoder_backend", "libwebp lossy still");
+            DynamicImage::ImageRgba8(rgba)
+        } else {
+            DynamicImage::from_decoder(dec)?
+        };
+        orient(img, orientation)
     };
     let (width, height) = (img.width(), img.height());
     let rgba = color::convert(&img, icc.as_deref(), cicp).unwrap_or_else(|| img.into_rgba8());
@@ -681,8 +695,11 @@ pub fn decode_native_jxl(path: &Path, max_side: u32) -> anyhow::Result<Decoded> 
 }
 
 pub fn decode_native_jxl_with_cms(path: &Path, max_side: u32, jxl_bin: Option<&Path>) -> anyhow::Result<Decoded> {
+    decode_native_jxl_mode(path,max_side,jxl_bin,false)
+}
+fn decode_native_jxl_mode(path:&Path,max_side:u32,jxl_bin:Option<&Path>,thumbnail:bool)->anyhow::Result<Decoded>{
     if let Ok(Some(sdr)) = super::jxl_gain::reverse_sdr(path, max_side) { return Ok(sdr); }
-    routes::native_jxl(path, max_side).or_else(|prior| {
+    (if thumbnail {routes::native_jxl_mode(path,max_side,true)} else {routes::native_jxl(path,max_side)}).or_else(|prior| {
         if super::jxl_cmyk::has_cmyk_profile(path) {
             let cmyk = super::jxl_cmyk::decode_with_cms(path, jxl_bin)?;
             let rgba = RgbaImage::from_raw(cmyk.width, cmyk.height, cmyk.rgba)
@@ -778,6 +795,35 @@ pub fn decode_thumbnail(path: &Path, max_side: u32) -> anyhow::Result<Bgra> {
         diag::label("thumb.backend", "scaled JPEG IDCT");
         return Ok(frame);
     }
+    if ext=="gif" && gif_native::enabled() && std::env::var_os("HYPERMEDIA_TEST_GIF_THUMB").as_deref()!=Some(std::ffi::OsStr::new("0")) {
+        let try_native=||->anyhow::Result<Bgra>{
+            use std::io::Read;
+            let mut f=std::fs::File::open(path)?;
+            let mut h=[0u8;10];f.read_exact(&mut h)?;
+            anyhow::ensure!(&h[..6]==b"GIF87a"||&h[..6]==b"GIF89a","GIF signature");
+            let w=u16::from_le_bytes([h[6],h[7]]) as u32;let height=u16::from_le_bytes([h[8],h[9]]) as u32;
+            gif_native::WuffsGif::first_thumbnail(&f,w,height,max_side)
+        };
+        if let Ok(b)=try_native(){diag::label("thumb.backend","Wuffs GIF first frame");return Ok(b)}
+    }
+    if ext == "webp" && let Some(bytes) = webp_native::read_lossy_still(path)
+        && let Ok(frame) = native_webp_thumbnail(&bytes, max_side)
+    {
+        diag::label("thumb.backend", "libwebp lossy still");
+        return Ok(frame);
+    }
+    if ext=="webp" && std::env::var_os("HYPERMEDIA_TEST_WEBP_RGBA").as_deref()!=Some(std::ffi::OsStr::new("0"))
+        && let Ok(frame)=lossless_webp_rgba_thumbnail(path,max_side)
+    {
+        diag::label("thumb.backend","opaque WebP caller RGBA");
+        return Ok(frame);
+    }
+    if ext=="png" && std::env::var_os("HYPERMEDIA_TEST_PNG_ROWS").as_deref()!=Some(std::ffi::OsStr::new("0"))
+        && let Ok(frame)=png_rows_thumbnail(path,max_side)
+    {
+        diag::label("thumb.backend","PNG exact streaming rows");
+        return Ok(frame)
+    }
     if matches!(ext.as_str(), "png" | "apng" | "jpeg" | "jpg" | "webp" | "gif" | "bmp" | "ico" | "tif" | "tiff" | "qoi")
         && let Ok(frame) = stream_thumbnail(path, max_side)
     {
@@ -785,9 +831,83 @@ pub fn decode_thumbnail(path: &Path, max_side: u32) -> anyhow::Result<Bgra> {
         return Ok(frame);
     }
     diag::count("thumb.full_decode_fallbacks", 1);
-    let decoded = decode_picture(path, 256)?;
+    let decoded = if ext=="jxl" && native_jxl_enabled()
+        && std::env::var_os("HYPERMEDIA_TEST_JXL_THUMB").as_deref()!=Some(std::ffi::OsStr::new("0")){
+        match decode_native_jxl_mode(path,256,None,true){
+            Ok(decoded)=>decoded,
+            Err(_)=>decode_full_with_orientation(path,256,None,Some(crate::thumbs::Kind::ThumbnailOnly))?,
+        }
+    }else{decode_picture(path,256)?};
     diag::label("thumb.backend", decoded.source.diagnostics_label());
     decoded.frames.into_iter().next().map(|(frame, _)| frame).context("thumbnail has no frame")
+}
+
+fn native_webp_thumbnail(bytes: &[u8], max_side:u32) -> anyhow::Result<Bgra> {
+    let mut decoder=image::ImageReader::with_format(Cursor::new(bytes),image::ImageFormat::WebP).into_decoder()?;
+    let orientation=decoder.exif_metadata().ok().flatten()
+        .and_then(|raw| exif::Reader::new().read_raw(raw).ok())
+        .and_then(|exif| exif.get_field(exif::Tag::Orientation,exif::In::PRIMARY).and_then(|field|field.value.get_uint(0)))
+        .map_or(1,|v|v.clamp(1,8) as u8);
+    let rgba=webp_native::decode(bytes,decoder.dimensions()).context("native WebP declined")?;
+    let img=orient(DynamicImage::ImageRgba8(rgba),orientation).into_rgba8();
+    let (w,h)=img.dimensions();
+    finish_thumbnail(img,thumbnail_target(w,h,max_side))
+}
+
+fn lossless_webp_rgba_thumbnail(path:&Path,max_side:u32)->anyhow::Result<Bgra>{
+    let file=std::fs::File::open(path)?;
+    let mut d=image_webp::WebPDecoder::new(std::io::BufReader::new(file))?;
+    let (w,h)=d.dimensions();
+    anyhow::ensure!(d.is_lossless_opaque_still() && w.min(h)>0 && u64::from(w)*u64::from(h)<=16_777_216,"opaque lossless WebP");
+    let orientation=d.exif_metadata().ok().flatten()
+        .and_then(|raw|exif::Reader::new().read_raw(raw).ok())
+        .and_then(|exif|exif.get_field(exif::Tag::Orientation,exif::In::PRIMARY).and_then(|field|field.value.get_uint(0)))
+        .map_or(1,|v|v.clamp(1,8) as u8);
+    anyhow::ensure!(orientation==1,"nontrivial orientation uses existing lower-peak path");
+    let mut bytes=vec![0;w as usize*h as usize*4];
+    d.read_lossless_opaque_rgba(&mut bytes)?;
+    let img=orient(DynamicImage::ImageRgba8(RgbaImage::from_raw(w,h,bytes).context("WebP raster")?),orientation).into_rgba8();
+    let (w,h)=img.dimensions();
+    if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: webp-lossless-direct-rgba");}
+    finish_thumbnail(img,thumbnail_target(w,h,max_side))
+}
+fn png_rows_thumbnail(path:&Path,max_side:u32)->anyhow::Result<Bgra>{
+    use png::{BitDepth,ColorType};
+    let file=std::fs::File::open(path)?;
+    let decoder=png::Decoder::new(std::io::BufReader::new(file));
+    let mut reader=decoder.read_info()?;
+    let info=reader.info();
+    let (w,h)=(info.width,info.height);
+    anyhow::ensure!(info.bit_depth==BitDepth::Eight && info.color_type==ColorType::Rgba && !info.interlaced
+        && info.animation_control.is_none() && info.exif_metadata.is_none() && info.icc_profile.is_none()
+        && w.max(h)<=8192 && w.min(h)>0 && w as u64*h as u64<=16_777_216,"PNG row profile");
+    let target=thumbnail_target(w,h,max_side);let(nw,nh)=fit(w,h,target);
+    anyhow::ensure!((w,h)!=(nw,nh),"PNG no resize");
+    let first=reader.next_row()?.context("PNG first row")?;
+    if thumbnail_triangle::opaque(first.data()){
+        // Keep the already decoded first row, then finish into one owned
+        // raster without rereading the file. The normal filter decides
+        // opacity across the entire image, including later alpha.
+        let mut bytes=Vec::with_capacity(w as usize*h as usize*4);
+        bytes.extend_from_slice(first.data());
+        for _ in 1..h {let row=reader.next_row()?.context("PNG row")?;bytes.extend_from_slice(row.data());}
+        reader.finish()?;
+        anyhow::ensure!(reader.info().exif_metadata.is_none() && reader.info().animation_control.is_none() && reader.info().icc_profile.is_none(),"PNG metadata after image");
+        let img=RgbaImage::from_raw(w,h,bytes).context("PNG raster size")?;
+        if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: png-rows-raster");}
+        return finish_thumbnail(img,target)
+    }
+    let mut filter=thumbnail_triangle::CenterRows::new(w,h,nw,nh).context("PNG row filter bounds")?;
+    filter.push(first.data()).context("PNG row size")?;
+    for _ in 1..h{
+        let row=reader.next_row()?.context("PNG row")?;
+        filter.push(row.data()).context("PNG row size")?;
+    }
+    reader.finish()?;
+    anyhow::ensure!(reader.info().exif_metadata.is_none() && reader.info().animation_control.is_none() && reader.info().icc_profile.is_none(),"PNG metadata after image");
+    let out=filter.finish().context("PNG thumbnail incomplete")?;
+    if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: png-exact-rows");}
+        Ok(to_bgra(out))
 }
 
 fn stream_thumbnail(path: &Path, max_side: u32) -> anyhow::Result<Bgra> {
@@ -831,14 +951,56 @@ fn shrink_catalog_thumbnail(img: RgbaImage, max_side: u32) -> RgbaImage {
     {
         shrink_raw_preview(img, max_side)
     } else {
+        let (w,h)=img.dimensions();
+        let (nw,nh)=fit(w,h,max_side);
+        if (nw,nh)!=(w,h) && std::env::var_os("HYPERMEDIA_TEST_EXACT_THUMB_ROW").as_deref()!=Some(std::ffi::OsStr::new("0")) {
+            if let Some(out)=thumbnail_triangle::resize(&img,nw,nh) {
+                if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: exact-thumbnail-row");}
+                return out;
+            }
+        }
         shrink(img, max_side)
     }
 }
 
+// Resize a borrowed GIF canvas directly. The opaque branch uses the same
+// FIR bilinear path as shrink_catalog_thumbnail; translucent input retains
+// the exact Triangle coefficients. No full-sized second raster is retained.
+fn finish_borrowed_gif_thumbnail(bytes:&[u8],w:u32,h:u32,max_side:u32)->anyhow::Result<Bgra>{
+    use fast_image_resize::{FilterType,PixelType,ResizeAlg,ResizeOptions,Resizer,images};
+    let target=thumbnail_target(w,h,max_side);
+    let (nw,nh)=fit(w,h,target);
+    let img=if (nw,nh)==(w,h) {
+        RgbaImage::from_raw(w,h,bytes.to_vec()).context("GIF layout")?
+    } else if bytes.iter().skip(3).step_by(4).all(|&a|a==255) {
+        let src=images::ImageRef::new(w,h,bytes,PixelType::U8x4)?;
+        let mut dst=images::Image::new(nw,nh,PixelType::U8x4);
+        let opts=ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Bilinear)).use_alpha(false);
+        Resizer::new().resize(&src,&mut dst,&opts)?;
+        RgbaImage::from_raw(nw,nh,dst.into_vec()).context("GIF resized layout")?
+    } else {
+        thumbnail_triangle::resize_bytes(bytes,w,h,nw,nh).context("GIF thumbnail resize")?
+    };
+    finish_thumbnail(img,target)
+}
 fn finish_thumbnail(img: RgbaImage, target: u32) -> anyhow::Result<Bgra> {
+    let center=std::env::var_os("HYPERMEDIA_TEST_CENTER_THUMB").as_deref()!=Some(std::ffi::OsStr::new("0"));
     let img = {
         let _span = diag::Span::new("thumb.resize_stage_cpu");
-        shrink_catalog_thumbnail(img, target)
+        if center && img.width().max(img.height())>target {
+            if thumbnail_triangle::opaque(img.as_raw()) {
+                shrink_raw_preview(img,target)
+            } else {
+                let (nw,nh)=fit(img.width(),img.height(),target);
+                if let Some(out)=thumbnail_triangle::center_resize(&img,nw,nh){
+                    if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: exact-center-thumb");}
+                    return Ok(to_bgra(out))
+                }
+                shrink_catalog_thumbnail(img,target)
+            }
+        } else {
+            shrink_catalog_thumbnail(img,target)
+        }
     };
     let (w, h) = img.dimensions();
     let edge = w.min(h);

@@ -113,3 +113,77 @@ fn indexed_window_keeps_same_rate_interpolation_and_tail() {
 }
 
 
+
+
+// Exact packet positions, without retaining a second per-packet timing table
+// for contiguous fixed-size decoded audio frames. Gaps, trims, and variable
+// packets preserve the old table verbatim. Never approximate positions.
+pub(crate) enum PacketStarts {
+    Explicit(Vec<i64>),
+    Uniform { first: i64, step: i64, len: usize, last: i64 },
+}
+impl PacketStarts {
+    pub(crate) fn new(starts: Vec<i64>) -> Self {
+        if starts.len() >= 2 {
+            let first = starts[0];
+            if let Some(step) = starts[1].checked_sub(first).filter(|&n| n > 0)
+                && let Ok(count) = i64::try_from(starts.len()-1)
+                && let Some(span) = step.checked_mul(count)
+                && let Some(last) = first.checked_add(span)
+                && starts.last() == Some(&last)
+                && starts.windows(2).all(|p| p[1].checked_sub(p[0]) == Some(step))
+            {
+                return Self::Uniform { first, step, len: starts.len(), last };
+            }
+        }
+        Self::Explicit(starts)
+    }
+    pub(crate) fn heap_bytes(&self)->usize{
+        match self{Self::Explicit(v)=>v.capacity().saturating_mul(std::mem::size_of::<i64>()),Self::Uniform{..}=>0}
+    }
+    pub(crate) fn get(&self, i: usize) -> Option<i64> {
+        match self {
+            Self::Explicit(v) => v.get(i).copied(),
+            Self::Uniform { first, step, len, .. } if i < *len => Some(*first+*step*i as i64),
+            Self::Uniform { .. } => None,
+        }
+    }
+    pub(crate) fn upper_bound(&self, target: i64) -> usize {
+        match self {
+            Self::Explicit(v) => v.partition_point(|&x| x <= target),
+            Self::Uniform { first, step, len, last } => {
+                if target < *first { 0 }
+                else if target >= *last { *len }
+                else { ((target-*first) / *step) as usize + 1 }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod packet_starts_tests {
+    use super::PacketStarts;
+    #[test]
+    fn uniform_audio_packet_index_matches_full_table() {
+        let starts:Vec<i64>=(0..200_000).map(|n| -1024+n*1024).collect();
+        let packed=PacketStarts::new(starts.clone());
+        assert!(matches!(&packed,PacketStarts::Uniform { .. }));
+        for (i,&expected) in starts.iter().enumerate(){assert_eq!(packed.get(i),Some(expected));}
+        assert_eq!(packed.get(starts.len()),None);
+        for target in [i64::MIN,-1025,-1024,-1023,-1,0,1,1023,1024,1025,12345678,205000000,i64::MAX] {
+            assert_eq!(packed.upper_bound(target),starts.partition_point(|&x|x<=target));
+        }
+    }
+    #[test]
+    fn audio_gaps_variable_frames_and_extremes_stay_explicit() {
+        for starts in [vec![],vec![2],vec![-1,959,1919,3839],vec![0,1008,2016,3072],
+            vec![i64::MIN,0,i64::MAX],vec![0,0,960]] {
+            let packed=PacketStarts::new(starts.clone());
+            assert!(matches!(&packed,PacketStarts::Explicit(_)));
+            for i in 0..=starts.len(){assert_eq!(packed.get(i),starts.get(i).copied());}
+            for target in [i64::MIN,-1,0,370,960,1023,4000,i64::MAX] {
+                assert_eq!(packed.upper_bound(target),starts.partition_point(|&x|x<=target));
+            }
+        }
+    }
+}

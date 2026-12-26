@@ -51,6 +51,78 @@ mod last_window;
 mod logfile;
 mod layouts;
 pub mod look;
+/// Diagnostic-only Rust heap accounting; excludes Windows/native/driver allocations
+/// and allocator overhead. Never use this binary for clean performance numbers.
+#[cfg(feature = "heap-profile")]
+pub mod heap_profile {
+    use std::alloc::{GlobalAlloc,Layout,System};
+    use std::sync::atomic::{AtomicU64,Ordering::Relaxed};
+    pub struct CountingAllocator;
+    static LIVE:AtomicU64=AtomicU64::new(0);
+    static PEAK:AtomicU64=AtomicU64::new(0);
+    static CALLS:AtomicU64=AtomicU64::new(0);
+    static REQUESTED:AtomicU64=AtomicU64::new(0);
+    static LIVE_COUNT:AtomicU64=AtomicU64::new(0);
+    const N:usize=9;
+    static BYTES:[AtomicU64;N]=[const{AtomicU64::new(0)};N];
+    static COUNTS:[AtomicU64;N]=[const{AtomicU64::new(0)};N];
+    const UPPER_BOUNDS:[u64;N]=[64,256,1024,4096,16384,65536,262144,1048576,u64::MAX];
+    fn bin(n:usize)->usize{UPPER_BOUNDS.partition_point(|&bound|bound<n as u64)}
+    fn record_alloc(n:usize){
+        let i=bin(n);let n=n as u64;
+        BYTES[i].fetch_add(n,Relaxed);COUNTS[i].fetch_add(1,Relaxed);
+        LIVE_COUNT.fetch_add(1,Relaxed);REQUESTED.fetch_add(n,Relaxed);CALLS.fetch_add(1,Relaxed);
+        let live=LIVE.fetch_add(n,Relaxed).saturating_add(n);PEAK.fetch_max(live,Relaxed);
+    }
+    fn record_free(n:usize){
+        let i=bin(n);let n=n as u64;
+        LIVE.fetch_sub(n,Relaxed);LIVE_COUNT.fetch_sub(1,Relaxed);
+        BYTES[i].fetch_sub(n,Relaxed);COUNTS[i].fetch_sub(1,Relaxed);
+    }
+    fn record_resize(old:usize,new:usize){
+        let a=bin(old);let b=bin(new);
+        BYTES[a].fetch_sub(old as u64,Relaxed);COUNTS[a].fetch_sub(1,Relaxed);
+        BYTES[b].fetch_add(new as u64,Relaxed);COUNTS[b].fetch_add(1,Relaxed);
+        REQUESTED.fetch_add(new as u64,Relaxed);CALLS.fetch_add(1,Relaxed);
+        if new>=old {
+            let delta=(new-old) as u64;
+            let live=LIVE.fetch_add(delta,Relaxed).saturating_add(delta);
+            PEAK.fetch_max(live,Relaxed);
+        } else { LIVE.fetch_sub((old-new) as u64,Relaxed); }
+    }
+    // SAFETY: forward every operation to System with its original pointer/layout,
+    // only count successful allocations/resizes, never allocate inside this hook.
+    unsafe impl GlobalAlloc for CountingAllocator {
+        unsafe fn alloc(&self,l:Layout)->*mut u8{
+            let p=unsafe{System.alloc(l)};if !p.is_null(){record_alloc(l.size());}p
+        }
+        unsafe fn alloc_zeroed(&self,l:Layout)->*mut u8{
+            let p=unsafe{System.alloc_zeroed(l)};if !p.is_null(){record_alloc(l.size());}p
+        }
+        unsafe fn dealloc(&self,p:*mut u8,l:Layout){record_free(l.size());unsafe{System.dealloc(p,l)}}
+        unsafe fn realloc(&self,p:*mut u8,l:Layout,n:usize)->*mut u8{
+            let next=unsafe{System.realloc(p,l,n)};if !next.is_null(){record_resize(l.size(),n);}next
+        }
+    }
+    #[derive(serde::Serialize)]
+    pub struct Snapshot {
+        pub live_requested_bytes:u64,
+        pub lifetime_peak_requested_bytes:u64,
+        pub live_allocations:u64,
+        pub lifetime_successful_requests:u64,
+        pub lifetime_requested_bytes:u64,
+        pub bucket_upper_bounds_bytes:[u64;N],
+        pub bucket_live_requested_bytes:[u64;N],
+        pub bucket_live_allocations:[u64;N],
+    }
+    pub fn snapshot()->Snapshot {
+        Snapshot{live_requested_bytes:LIVE.load(Relaxed),lifetime_peak_requested_bytes:PEAK.load(Relaxed),
+            live_allocations:LIVE_COUNT.load(Relaxed),lifetime_successful_requests:CALLS.load(Relaxed),
+            lifetime_requested_bytes:REQUESTED.load(Relaxed),bucket_upper_bounds_bytes:UPPER_BOUNDS,
+            bucket_live_requested_bytes:BYTES.each_ref().map(|x|x.load(Relaxed)),
+            bucket_live_allocations:COUNTS.each_ref().map(|x|x.load(Relaxed))}
+    }
+}
 mod image_cache;
 mod installer;
 mod open_rules_page;

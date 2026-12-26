@@ -67,3 +67,6 @@ cfb = "0.14"
 [dev-dependencies]
 # the glass_shot example reads and writes pictures
 png = "0.18"
+
+[build-dependencies]
+cc = "1"

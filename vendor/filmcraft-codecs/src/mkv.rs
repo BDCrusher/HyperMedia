@@ -47,7 +47,7 @@ struct MkvAudio {
     track: usize,
     state: Mutex<AudioState>,
     /// Packet start positions in source sample frames.
-    starts: Vec<i64>,
+    starts: crate::audio_memory::PacketStarts,
     /// Decoder pre-roll after a seek, in source sample frames (0: prime with one packet).
     preroll: i64,
 }
@@ -329,6 +329,13 @@ fn codec_label(c: &Codec) -> String {
 }
 
 impl MkvSource {
+    /// Retained Vec allocations only, not process RSS or allocator overhead.
+    pub fn diagnostic_index_bytes(&self)->(usize,usize){
+        fn bytes<T>(v:&Vec<T>)->usize{v.capacity().saturating_mul(std::mem::size_of::<T>())}
+        let samples=self.file.tracks.iter().fold(0usize,|sum,t|sum.saturating_add(bytes(&t.samples)));
+        let packet_starts=self.audios.iter().fold(0usize,|sum,a|sum.saturating_add(a.starts.heap_bytes()));
+        (samples,packet_starts)
+    }
     pub fn enable_local_audio_reference(&mut self, enable: bool) { self.local_audio_reference=enable; }
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
         Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
@@ -443,7 +450,7 @@ impl MkvSource {
             .filter_map(|(&i, ainfo)| {
                 let t = file.tracks.get(i)?;
                 let rate = ainfo.sample_rate as i64;
-                let starts = audio_starts(&file, &bytes, i, rate);
+                let starts = crate::audio_memory::PacketStarts::new(audio_starts(&file, &bytes, i, rate));
                 let preroll = match t.codec {
                     Codec::Opus { .. } => {
                         let container = (t.seek_pre_roll_ns as u128 * rate as u128).div_ceil(1_000_000_000) as i64;
@@ -574,7 +581,7 @@ impl MkvSource {
         if let Some(p) = st.history.restore_with(i,|j| self.read(a.track,j))? { return Ok(p); }
         let ti = a.track;
         let track = self.file.tracks.get(ti).ok_or_else(|| CodecError::Unsupported("no audio track".into()))?;
-        let pk_start = a.starts.get(i).copied().ok_or_else(|| CodecError::Container("audio packet out of range".into()))?;
+        let pk_start = a.starts.get(i).ok_or_else(|| CodecError::Container("audio packet out of range".into()))?;
         let common_opus=self.vtrack.is_none() && matches!(&track.codec, Codec::Opus { head }
             if head.get(18).is_some_and(|family| crate::audio_checkpoint::common_opus_default(ainfo.channels as usize,*family)));
         let surround_ref=self.vtrack.is_none() && matches!(&track.codec,Codec::Opus{head}
@@ -604,7 +611,7 @@ impl MkvSource {
                     let d = st.decoder.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?;
                     d.reset();
                     let from = if a.preroll > 0 {
-                        a.starts.partition_point(|&x| x <= pk_start.saturating_sub(a.preroll)).saturating_sub(1)
+                        a.starts.upper_bound(pk_start.saturating_sub(a.preroll)).saturating_sub(1)
                     } else {
                         i.saturating_sub(1)
                     };
@@ -740,9 +747,9 @@ impl MediaSource for MkvSource {
         let need = (frames as f64 * ratio).ceil() as i64 + 2;
         let mut src: Vec<Vec<f32>> = vec![vec![0.0; need.max(0) as usize]; ch];
         let mut st = a.state.lock().unwrap_or_else(|e| e.into_inner());
-        let mut i = a.starts.partition_point(|&x| x <= s0).saturating_sub(1);
+        let mut i = a.starts.upper_bound(s0).saturating_sub(1);
         while i < n_packets {
-            let Some(&pk_start) = a.starts.get(i) else { break };
+            let Some(pk_start) = a.starts.get(i) else { break };
             if pk_start >= s0 + need {
                 break;
             }

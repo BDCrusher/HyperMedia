@@ -37,7 +37,7 @@ struct Mp4Audio {
     track: usize,
     state: Mutex<AudioState>,
     /// Packet start positions in source sample frames (see [`audio_starts`]).
-    starts: Vec<i64>,
+    starts: crate::audio_memory::PacketStarts,
     /// Presentation offset of the track in its timescale (edit list, or Opus pre-skip).
     offset: i64,
     /// Decoder pre-roll after a seek, in source sample frames (0: prime with one packet).
@@ -210,6 +210,13 @@ fn rtmd_start_timecode(file: &Mp4File, bytes: &crate::Src, rate: FrameRate) -> O
 }
 
 impl Mp4Source {
+    /// Retained Vec allocations only, not process RSS or allocator overhead.
+    pub fn diagnostic_index_bytes(&self)->(usize,usize){
+        fn bytes<T>(v:&Vec<T>)->usize{v.capacity().saturating_mul(std::mem::size_of::<T>())}
+        let samples=self.file.tracks.iter().fold(0usize,|sum,t|sum.saturating_add(bytes(&t.samples)));
+        let packet_starts=self.audios.iter().fold(0usize,|sum,a|sum.saturating_add(a.starts.heap_bytes()));
+        (samples,packet_starts)
+    }
     pub fn enable_local_audio_reference(&mut self, enable: bool) { self.local_audio_reference=enable; }
     pub fn open(name: &str, bytes: Arc<[u8]>) -> crate::Result<Self> {
         Self::open_reader(name, Arc::new(filmcraft_media::reader::MemReader(bytes)))
@@ -346,7 +353,7 @@ impl Mp4Source {
             .zip(&info.audio_streams)
             .filter_map(|(&i, ainfo)| {
                 let t = file.tracks.get(i)?;
-                let starts = audio_starts(&file, &bytes, i, ainfo.sample_rate);
+                let starts = crate::audio_memory::PacketStarts::new(audio_starts(&file, &bytes, i, ainfo.sample_rate));
                 let ts = t.timescale.max(1) as i64;
                 let (offset, preroll) = match t.entries.first().map(|e| &e.codec) {
                     Some(CodecConfig::Opus(o)) => {
@@ -452,7 +459,7 @@ impl Mp4Source {
             CodecConfig::Opus(o)=>crate::audio_checkpoint::tuned_mp4_opus_group(ainfo.channels,ainfo.sample_rate,o.channel_mapping_family).map(|g|(false,g)),
             _=>None
         }}else{None};
-        let pk_start = a.starts.get(i).copied().unwrap_or(0);
+        let pk_start = a.starts.get(i).unwrap_or(0);
         let data = self.read(ti, i)?;
         let decoded = match &entry.codec {
             CodecConfig::Pcm(p) => decode_pcm(&data, p),
@@ -467,7 +474,7 @@ impl Mp4Source {
                     let d = st.decoder.as_mut().ok_or_else(|| CodecError::Decode("no audio decoder".into()))?;
                     d.reset();
                     let from = if a.preroll > 0 {
-                        a.starts.partition_point(|&x| x <= pk_start.saturating_sub(a.preroll)).saturating_sub(1)
+                        a.starts.upper_bound(pk_start.saturating_sub(a.preroll)).saturating_sub(1)
                     } else {
                         i.saturating_sub(1)
                     };
@@ -582,10 +589,10 @@ impl MediaSource for Mp4Source {
         let need = (frames as f64 * ratio).ceil() as i64 + 2;
         let mut src: Vec<Vec<f32>> = vec![vec![0.0; need.max(0) as usize]; ch];
         let mut st = a.state.lock().unwrap_or_else(|e| e.into_inner());
-        let first = a.starts.partition_point(|&x| x <= s0.max(0)).saturating_sub(1);
+        let first = a.starts.upper_bound(s0.max(0)).saturating_sub(1);
         let mut i = first;
         while i < track.samples.len() {
-            let Some(&pk_start) = a.starts.get(i) else { break };
+            let Some(pk_start) = a.starts.get(i) else { break };
             if pk_start >= s0.saturating_add(need) {
                 break;
             }

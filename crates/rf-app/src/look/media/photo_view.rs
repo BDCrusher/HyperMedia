@@ -107,7 +107,7 @@ pub(super) struct PhotoView {
     pub(super) original_page_sizes: Vec<(u32, u32)>,
     pub(super) motion_candidate: bool,
     pub(super) animation_stream: Option<super::photo_animation::Playback>,
-    pub(super) frame_previews: Vec<(rf_win::thumbs::Bgra, u32)>,
+    pub(super) frame_previews: Vec<(Option<Arc<RenderImage>>, u32)>,
     tools: PhotoTools,
     zoom_motion: Option<ZoomMotion>,
     zoom_base_percent: f32,
@@ -226,6 +226,28 @@ impl PhotoView {
         self.browsed_files.clear();
         self.browsed_scan = None;
     }
+    /// Count unique retained photo pixels; categories are disjoint among these
+    /// Arc references, not OS resident memory or GPU texture allocations.
+    pub(super) fn report_memory_metrics(&self,current:Option<&Arc<RenderImage>>) {
+        use rf_core::diagnostics as diag;
+        if !diag::enabled(){return}
+        let mut seen=std::collections::HashSet::new();
+        let mut bytes=|image:&Arc<RenderImage>|->u64 {
+            if seen.insert(Arc::as_ptr(image)){image.as_bytes(0).map_or(0,|b|b.len() as u64)}else{0}
+        };
+        let main=current.map_or(0,&mut bytes);
+        let buffered=self.frame_previews.iter().filter_map(|(image,_)|image.as_ref()).map(&mut bytes).fold(0u64,u64::saturating_add);
+        let transform=self.cache.as_ref().map_or(0,|(src,_,_,_,out)|bytes(src).saturating_add(bytes(out)));
+        let sampling=self.sampling.cache.as_ref().and_then(|(_,image)|image.as_ref()).map_or(0,&mut bytes);
+        let plane=self.jxl_plane.as_ref().map_or(0,|(_,_,image)|bytes(image));
+        diag::gauge("memory.photo_primary_pixels_bytes",main);
+        diag::gauge("memory.photo_buffered_other_pixels_bytes",buffered);
+        diag::gauge("memory.photo_transformed_other_pixels_bytes",transform);
+        diag::gauge("memory.photo_sampling_other_pixels_bytes",sampling);
+        diag::gauge("memory.photo_plane_other_pixels_bytes",plane);
+        diag::gauge("memory.photo_retained_unique_pixels_bytes",main.saturating_add(buffered).saturating_add(transform).saturating_add(sampling).saturating_add(plane));
+    }
+
     pub(super) fn strip_visible(&self) -> bool {
         self.strip.unwrap_or(true)
     }
@@ -303,6 +325,9 @@ impl PhotoView {
     ) -> Arc<RenderImage> {
         let (channels, invert) = (self.tools.channels, self.tools.invert);
         if self.orient == Orientation::default() && channels == PhotoChannels::All && !invert {
+            // Returning to the original view must not retain the previous transformed full raster.
+            // The original pixels remain available; recreating a transform is only needed on demand.
+            if self.cache.is_some() { self.reset_presentation(cx); }
             return source.clone();
         }
         if let Some((original, orient, old_channels, old_invert, cached)) = &self.cache {
@@ -329,7 +354,7 @@ impl PhotoView {
                 output[b..b + 4].copy_from_slice(&channels.display([blue,green,red,alpha], invert));
             }
         }
-        let image = crate::image_cache::to_render_image(&rf_win::thumbs::Bgra {
+        let image = crate::image_cache::into_render_image(rf_win::thumbs::Bgra {
             width: out_w as u32,
             height: out_h as u32,
             data: output,

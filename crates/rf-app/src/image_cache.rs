@@ -174,8 +174,15 @@ impl<T: Hash> HashPart for T {
 }
 
 pub(crate) fn to_render_image(b: &Bgra) -> Option<Arc<RenderImage>> {
-    let buf = image::RgbaImage::from_raw(b.width, b.height, b.data.clone())?;
-    Some(Arc::new(RenderImage::new(vec![image::Frame::new(buf)])))
+    into_render_image(b.clone())
+}
+
+/// Transfer a temporary decoded buffer directly to the renderer. Callers
+/// retaining multi-frame source pixels still use the borrowing variant.
+pub(crate) fn into_render_image(b: Bgra) -> Option<Arc<RenderImage>> {
+    let buf = image::RgbaImage::from_raw(b.width, b.height, b.data)?;
+    let frames: smallvec::SmallVec<[image::Frame; 1]> = smallvec::smallvec![image::Frame::new(buf)];
+    Some(Arc::new(RenderImage::new(frames)))
 }
 
 impl ImageCache {
@@ -898,6 +905,20 @@ mod tests {
     // (not `super::*`: the toolkit's glob import brings a `test` attribute of its own that shadows the standard one)
     use super::{cost, file_picture_key, folder_icon_is_real, folder_keeps_shell_icon, forget_pending, refresh_folder_icons, shell_own_picture};
     use crate::settings::IconThemePref;
+
+    #[test]
+    fn owned_render_image_preserves_pixels_without_copying() {
+        let pixels = rf_win::thumbs::Bgra { width: 2, height: 1, data: vec![1, 2, 3, 4, 5, 6, 7, 8] };
+        let ptr = pixels.data.as_ptr();
+        let owned = super::into_render_image(pixels).unwrap();
+        let bytes = owned.as_bytes(0).unwrap();
+        assert_eq!(bytes.as_ptr(), ptr);
+        assert_eq!(bytes, &[1, 2, 3, 4, 5, 6, 7, 8]);
+        let retained = rf_win::thumbs::Bgra { width: 2, height: 1, data: bytes.to_vec() };
+        let copied = super::to_render_image(&retained).unwrap();
+        assert_eq!(copied.as_bytes(0), Some(bytes));
+        assert_ne!(copied.as_bytes(0).unwrap().as_ptr(), retained.data.as_ptr());
+    }
 
     /// Native mode keeps per-folder keys for any READONLY/SYSTEM folder so `Music`, `Videos` and custom folders
     /// never share or poison the plain folder slot (`"dir"` / `"dirL"`).

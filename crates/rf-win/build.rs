@@ -27,6 +27,9 @@ const D3DCOMPILE_OPTIMIZATION_LEVEL3: u32 = 1 << 15;
 const D3DCOMPILE_IEEE_STRICTNESS: u32 = 1 << 13;
 
 fn main() {
+    build_native_webp();
+    build_native_gif();
+    build_vio_jpeg();
     println!("cargo:rustc-check-cfg=cfg(directlook_libraw)");
     println!("cargo:rerun-if-env-changed=DIRECTLOOK_RAW_HELPER");
     if let Some(path) = std::env::var_os("DIRECTLOOK_RAW_HELPER") {
@@ -165,4 +168,36 @@ fn compile(src: &[u8], entry: &str, target: &str, flags: u32) -> Result<Vec<u8>,
         }
         Ok(bytes)
     }
+}
+
+fn build_native_webp() {
+    println!("cargo:rerun-if-changed=../../vendor/libwebp/src");
+    if std::env::var("TARGET").as_deref()!=Ok("x86_64-pc-windows-msvc") { return; }
+    let root=std::path::Path::new("../../vendor/libwebp");
+    let mut c=cc::Build::new();
+    c.include(root).opt_level(3).flag_if_supported("/arch:AVX2").flag_if_supported("-mavx2");
+    c.define("WEBP_USE_THREAD",None);
+    for f in ["alpha_dec","buffer_dec","frame_dec","idec_dec","io_dec","quant_dec","tree_dec","vp8_dec","vp8l_dec","webp_dec"] {
+        c.file(root.join("src/dec").join(format!("{f}.c")));
+    }
+    for f in ["alpha_processing","cpu","dec","dec_clip_tables","filters","lossless","rescaler","upsampling","yuv","lossless_avx2","alpha_processing_sse41","dec_sse41","lossless_sse41","upsampling_sse41","yuv_sse41","alpha_processing_sse2","dec_sse2","filters_sse2","lossless_sse2","rescaler_sse2","upsampling_sse2","yuv_sse2"] {
+        c.file(root.join("src/dsp").join(format!("{f}.c")));
+    }
+    for f in ["bit_reader_utils","color_cache_utils","filters_utils","huffman_utils","palette","quant_levels_dec_utils","rescaler_utils","random_utils","thread_utils","utils"] {
+        c.file(root.join("src/utils").join(format!("{f}.c")));
+    }
+    println!("cargo:rerun-if-changed=../../vendor/libwebp/hypermedia_threaded.c");
+    c.file(root.join("hypermedia_threaded.c"));
+    c.compile("hypermedia_libwebp");
+}
+
+fn build_native_gif(){
+    println!("cargo:rerun-if-changed=../../vendor/wuffs");
+    if std::env::var("TARGET").as_deref()!=Ok("x86_64-pc-windows-msvc"){return}
+    cc::Build::new().file("../../vendor/wuffs/gif_bridge.c").opt_level(3).compile("hypermedia_wuffs_gif");
+}
+fn build_vio_jpeg(){
+    println!("cargo:rerun-if-changed=../../vendor/vio");
+    if std::env::var("TARGET").as_deref()!=Ok("x86_64-pc-windows-msvc"){return}
+    cc::Build::new().cpp(true).std("c++20").flag_if_supported("/EHsc").include("../../vendor/vio/include").file("../../vendor/vio/hypermedia_vio.cpp").opt_level(3).compile("hypermedia_vio_jpeg");
 }

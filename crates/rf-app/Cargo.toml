@@ -13,6 +13,9 @@ path = "src/main.rs"
 name = "directlook"
 path = "src/bin/directlook.rs"
 
+[features]
+heap-profile = []
+
 [dependencies]
 filmcraft-isobmff = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
 filmcraft-mpegts = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }

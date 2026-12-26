@@ -553,7 +553,7 @@ impl MediaApp {
                 if !this.photo.as_ref().is_some_and(|(path,_)|*path==pending) { return; }
                 match result.and_then(|pixels| {
                     let size=(pixels.width,pixels.height,None);
-                    let img=crate::image_cache::to_render_image(&pixels).ok_or_else(||anyhow::anyhow!("Invalid pixels"))?;
+                    let img=crate::image_cache::into_render_image(pixels).ok_or_else(||anyhow::anyhow!("Invalid pixels"))?;
                     Ok((size,img))
                 }) {
                     Ok((size,img)) => {
@@ -630,7 +630,7 @@ impl MediaApp {
                     || this.photo_view.frame_index!=frame
                     || this.photo_view.jxl_plane_pending!=Some(index) {return}
                 this.photo_view.jxl_plane_pending=None;
-                match result.and_then(|(pixels,sidecar)|crate::image_cache::to_render_image(&pixels)
+                match result.and_then(|(pixels,sidecar)|crate::image_cache::into_render_image(pixels)
                     .map(|plane|(plane,sidecar)).ok_or_else(||anyhow::anyhow!("Invalid JPEG XL plane image"))){
                     Ok((plane,sidecar))=>{
                         this.photo_view.reset_presentation(cx);

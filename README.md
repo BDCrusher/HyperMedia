@@ -72,6 +72,7 @@
 - **Images.** View and browse a broad range of image formats, including animated media, with familiar photo-viewing tools.
 - **Conversion.** Convert supported audio, video and image formats locally, with optional components for additional capabilities.
 - **Appearance.** Choose a light, dark or OLED look and customize the window backdrop.
+- **Speed test.** Compare real startup times and memory usage against installed video players and photo viewers, then save or copy a local results card.
 - **Navigation.** Search your media, use keyboard shortcuts, and move between your library and player without restarting the app.
 
 ## Keyboard actions
@@ -123,16 +124,16 @@ docs/           Benchmark notes and showcase assets
 
 | Platform | Status |
 |---|---|
-| Windows 11 · x64 | Native build and automated functional checks passed |
-| Windows 11 · ARM64 | Native GitHub runner build and functional checks passed; real-device GPU testing remains |
+| Windows 11 · x64 | Current source tested locally; native CI rerun pending |
+| Windows 11 · ARM64 | Previous revision passed native CI; current revision pending, real-device GPU testing remains |
 | Windows 10 | Compatibility not fully verified |
 | Public downloads | Pending |
 
-See the [native build results](https://github.com/BDCrusher/HyperMedia/actions/runs/51514956819). Automated checks are not a substitute for real-device or format-specific testing.
+See the [native build history](https://github.com/BDCrusher/HyperMedia/actions). Automated checks are not a substitute for real-device or format-specific testing.
 
 ## Build from source
 
-Install Rust and the Visual Studio C++ Build Tools on Windows.
+Install Rust 1.101.0 and the Visual Studio C++ Build Tools on Windows.
 
 ```powershell
 cargo build --locked --release -p rf-app --bin directlook

@@ -43,13 +43,15 @@ fn jpeg_idct(path:&Path,max_side:u32,preview:bool) -> anyhow::Result<(Bgra,(u32,
     let denominator = [8_u64,4,2].into_iter().find(|&d| u64::from(w.max(h)).div_ceil(d) >= u64::from(dw.max(dh))
         && short.div_ceil(d) >= u64::from(dw.min(dh)))
         .context("no useful JPEG IDCT scale")?;
-    let output = {
+    let img=if let Some(img)=super::vio_jpeg::scaled(&bytes,w,h,denominator){
+        diag::label("thumb.backend","Vio scaled JPEG IDCT");img
+    }else{
         let _span = diag::Span::new("thumb.jpeg_scaled_idct");
-        decoder.with_output_format(PixelFormat::Rgba)
-            .with_scale(ScalingFactor::try_new(1,denominator as u32)?).decode_image()?
+        let output=decoder.with_output_format(PixelFormat::Rgba)
+            .with_scale(ScalingFactor::try_new(1,denominator as u32)?).decode_image()?;
+        let (sw,sh)=(u32::try_from(output.width)?,u32::try_from(output.height)?);
+        RgbaImage::from_raw(sw,sh,output.data).context("RGB layout")?
     };
-    let (sw,sh)=(u32::try_from(output.width)?,u32::try_from(output.height)?);
-    let img=RgbaImage::from_raw(sw,sh,output.data).context("RGB layout")?;
     let (dw,dh)=if (5..=8).contains(&orientation){(dh,dw)}else{(dw,dh)};
     let mut img=DynamicImage::ImageRgba8(img);
     if let Some(icc)=icc.as_deref() {
@@ -159,9 +161,12 @@ pub(super) fn apng_frames(bytes:&[u8], max_side:u32)->anyhow::Result<Vec<(Bgra,u
 
 /// The bounded 8-bit route color-manages supported profiles before falling back to the pack.
 pub(super) fn native_jxl(path:&Path,max_side:u32)->anyhow::Result<super::Decoded> {
+    native_jxl_mode(path,max_side,false)
+}
+pub(super) fn native_jxl_mode(path:&Path,max_side:u32,thumbnail:bool)->anyhow::Result<super::Decoded> {
     let mut frames = Vec::new();
     let mut bytes = 0;
-    let (width, height, orientation) = native_jxl_visit(path, max_side, false, |_, frame, delay, _| {
+    let (width, height, orientation) = native_jxl_visit(path, max_side, false, thumbnail, |_, frame, delay, _| {
         bytes += frame.data.len();
         ensure!(bytes <= ANIM_BYTES, "JPEG XL preview frame budget");
         frames.push((frame, delay.map_or(0,|ms|ms.round().clamp(20.,u32::MAX as f64) as u32)));
@@ -181,7 +186,7 @@ pub(super) fn visit_jxl_export(
         }
         return Ok(());
     }
-    native_jxl_visit(path, u32::MAX, true, |index, frame, _, _| visit(index, &frame))?;
+    native_jxl_visit(path, u32::MAX, true, false, |index, frame, _, _| visit(index, &frame))?;
     Ok(())
 }
 
@@ -198,7 +203,7 @@ pub(super) fn visit_jxl_animation(
         }
         return Ok(());
     }
-    native_jxl_visit(path,u32::MAX,true,|i,frame,ms,loops| {
+    native_jxl_visit(path,u32::MAX,true,false,|i,frame,ms,loops| {
         visit(i,&frame,ms.context("Missing JPEG XL animation frame timing")?,loops.context("JPEG XL is not animated")?)?;
         Ok(true)
     })?;
@@ -277,7 +282,7 @@ fn read_hdr_jxl_frame(
 }
 
 fn native_jxl_visit(
-    path: &Path, max_side: u32, original: bool,
+    path: &Path, max_side: u32, original: bool, thumbnail: bool,
     mut visit: impl FnMut(usize, Bgra, Option<f64>, Option<u32>) -> anyhow::Result<bool>,
 ) -> anyhow::Result<(u32, u32, u8)> {
     use jxl::api::*;
@@ -343,7 +348,17 @@ fn native_jxl_visit(
     let loops=info.animation.as_ref().map(|a|a.num_loops);
     let animated=loops.is_some();
     let explicit_test=std::env::var_os("DIRECTLOOK_NATIVE_JXL").is_some_and(|v| v=="1");
-    ensure!(explicit_test || (animated || embedded_icc || color.is_active()) && info.orientation as u8 == 1,
+    // Only the verified ordinary 8-bit unprofiled sRGB original-profile still subset may
+    // bypass the older fallback for a catalog thumbnail. Full viewer,
+    // animation, HDR, CMYK, extra planes, and oriented/ICC images keep
+    // the established routing. The preceding gain-map route is unchanged.
+    let ordinary_thumbnail=thumbnail && info.uses_original_profile && !animated && !embedded_icc && !color.is_active()
+        && srgb(output_profile) && info.orientation as u8==1
+        && matches!(info.bit_depth,JxlBitDepth::Int{bits_per_sample:8});
+    if ordinary_thumbnail && std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){
+        eprintln!("codec-route: native-jxl-thumbnail");
+    }
+    ensure!(explicit_test || ordinary_thumbnail || (animated || embedded_icc || color.is_active()) && info.orientation as u8 == 1,
         "still or oriented JPEG XL retains pack route");
     let cap=if animated && !original{max_side.min(768)}else{max_side};
     let (rw,rh)=super::fit(w as u32,h as u32,cap);

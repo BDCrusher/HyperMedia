@@ -15,7 +15,7 @@ $expectedTarget=if($Architecture -eq 'arm64'){'aarch64-pc-windows-msvc'}else{'x8
 $expectedOS=if($Architecture -eq 'arm64'){'Arm64'}else{'X64'}
 $expectedPE=if($Architecture -eq 'arm64'){0xAA64}else{0x8664}
 if($Target -ne $expectedTarget -or [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne $expectedOS){throw 'Runner architecture does not match matrix; do not cross-compile/emulate this test.'}
-$toolchain="1.99.1-$Target"
+$toolchain="1.101.0-$Target"
 function Invoke-Checked([string]$name,[scriptblock]$command){
  & $command 2>&1 | Tee-Object -FilePath (Join-Path $evidence "$name.log")
  if($LASTEXITCODE -ne 0){throw "$name failed (exit $LASTEXITCODE)"}
@@ -74,7 +74,7 @@ Invoke-Checked 'lyrics-native-abi' { & $probe $pack }
 # the tested versioned DLL is adjacent in the ZIP and only installed by user choice.
 $env:HYPERMEDIA_LYRICS_PACK_SHA256=$packSha
 $env:HYPERMEDIA_LYRICS_PACK_BYTES=$packSize.ToString()
-Invoke-Checked 'hypermedia-build' { cargo "+$toolchain" build --release --target $Target --locked -j 2 -p rf-app --bin directlook }
+Invoke-Checked 'hypermedia-build' { cargo "+$toolchain" --config 'profile.release.package.rf-app.codegen-units=1' build --release --target $Target --locked -j 2 -p rf-app --bin directlook }
 $exe=Join-Path $release 'directlook.exe'
 Assert-Pe $exe
 # Functional native tests; avoid making performance claims on shared virtual hardware.
@@ -117,6 +117,13 @@ foreach($manifest in (Join-Path $root 'Cargo.toml'),(Join-Path $packSource 'Carg
  }
 }
 $inventory|Sort-Object |Set-Content (Join-Path $licenseDir 'dependency-license-identifiers.txt')
+# Native C/C++ decoders are not represented in Cargo's dependency list.
+foreach($name in 'libwebp','vio','wuffs'){
+ $native=Join-Path $root "vendor/$name"
+ $sub=Join-Path $licenseDir $name
+ New-Item -ItemType Directory -Path $sub -Force|Out-Null
+ Get-ChildItem -LiteralPath $native -File | Where-Object {$_.Name -match '^(LICENSE|COPYING|PATENTS|AUTHORS|UPSTREAM-COMMIT)'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination $sub}
+}
 $sysroot=rustc "+$toolchain" --print sysroot
 $stdNotices=Join-Path $sysroot 'share/doc/rust/COPYRIGHT-library.html'
 if(!(Test-Path $stdNotices)){
@@ -138,7 +145,7 @@ try{
 $sha=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
 "$sha  $([IO.Path]::GetFileName($zip))"|Set-Content "$zip.sha256" -Encoding ascii
 [ordered]@{
- architecture=$Architecture;target=$Target;version=$version;commit=$commit;rust='1.99.1'
+ architecture=$Architecture;target=$Target;version=$version;commit=$commit;rust='1.101.0'
  verification='native-ci-functional-pass';zipSha256=$sha;zipBytes=(Get-Item -LiteralPath $zip).Length
  exeSha256=(Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant();lyricsSha256=$packSha;lyricsBytes=$packSize
  scope='Native tests and VM GUI smoke; no real GPU or efficiency certification';optionalCodecs='External optional codec/model coverage not validated'

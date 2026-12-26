@@ -8,7 +8,7 @@ use windows::Win32::{
     Foundation::FILETIME,
     System::{
         ProcessStatus::{
-            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX,
+            GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS, PROCESS_MEMORY_COUNTERS_EX, PROCESS_MEMORY_COUNTERS_EX2,
         },
         Threading::{GetCurrentProcess, GetProcessTimes},
     },
@@ -19,6 +19,9 @@ pub struct Usage {
     pub cpu_percent_one_logical_core: Option<f64>,
     pub private_commit_bytes: Option<u64>,
     pub working_set_bytes: Option<u64>,
+    pub private_working_set_bytes: Option<u64>,
+    pub peak_working_set_bytes: Option<u64>,
+    pub shared_commit_bytes: Option<u64>,
     pub gpu_dedicated_bytes: Option<u64>,
     pub gpu_shared_bytes: Option<u64>,
     pub gpu_decode_percent: Option<f64>,
@@ -52,7 +55,14 @@ impl Sampler {
             let previous = self.previous_cpu.replace(current);
             usage.cpu_percent_one_logical_core = previous.and_then(|p| cpu_percent(p, current));
         }
-        if let Some(memory) = read_memory() {
+        if let Some(memory)=read_memory_extended() {
+            usage.private_commit_bytes=Some(memory.PrivateUsage as u64);
+            usage.working_set_bytes=Some(memory.WorkingSetSize as u64);
+            usage.private_working_set_bytes=Some(memory.PrivateWorkingSetSize as u64);
+            usage.peak_working_set_bytes=Some(memory.PeakWorkingSetSize as u64);
+            usage.shared_commit_bytes=Some(memory.SharedCommitUsage);
+        } else if let Some(memory) = read_memory() {
+            usage.peak_working_set_bytes=Some(memory.PeakWorkingSetSize as u64);
             usage.private_commit_bytes = Some(memory.PrivateUsage as u64);
             usage.working_set_bytes = Some(memory.WorkingSetSize as u64);
         }
@@ -96,6 +106,13 @@ fn cpu_percent(previous: (Instant, u64), now: (Instant, u64)) -> Option<f64> {
     Some(now.1.checked_sub(previous.1)? as f64 / 100_000.0 / secs)
 }
 
+fn read_memory_extended()->Option<PROCESS_MEMORY_COUNTERS_EX2>{
+    let cb=size_of::<PROCESS_MEMORY_COUNTERS_EX2>() as u32;
+    let mut memory=PROCESS_MEMORY_COUNTERS_EX2{cb,..Default::default()};
+    // EX2 has the same ABI prefix; older Windows can decline, reported as unavailable.
+    unsafe{GetProcessMemoryInfo(GetCurrentProcess(),ptr::from_mut(&mut memory).cast::<PROCESS_MEMORY_COUNTERS>(),cb)}.ok()?;
+    Some(memory)
+}
 fn read_memory() -> Option<PROCESS_MEMORY_COUNTERS_EX> {
     let cb = size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32;
     let mut memory = PROCESS_MEMORY_COUNTERS_EX {

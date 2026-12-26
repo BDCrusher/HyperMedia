@@ -7,6 +7,8 @@ license = "MIT OR Apache-2.0"
 rust-version = "1.95"
 
 [dependencies]
+opus1 = { path = "../opus1", default-features = false, features = ["std", "heap", "snapshot"] }
+rusty_vorbis = "=0.6.0"
 filmcraft-time = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
 filmcraft-color = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }
 filmcraft-frame = { git = "https://github.com/storytold/filmcraft", rev = "c2f65871e998cca4700a74dbcf9348cab51fb06b" }

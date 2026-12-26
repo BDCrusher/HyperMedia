@@ -1,7 +1,7 @@
 //! Oynatıcı: saat iş parçacığı (ses besleme + konum) ve çözme iş parçacığı (önde 8 karelik kuyruk).
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -84,11 +84,67 @@ struct QueuedFrame {
     enqueued: Option<Instant>,
 }
 
+/// Keep every actual PTS. If and only if the checked sequence is an exact
+/// arithmetic progression, store its first/step/length instead of a heap Vec.
+/// Variable timing and the opt-in full decoded cache retain the original list.
+enum FrameIndex {
+    Explicit(Vec<Tick>),
+    Uniform { first: Tick, step: i64, len: usize, last: Tick },
+}
+impl FrameIndex {
+    fn new(times: Vec<Tick>, keep_explicit: bool) -> Self {
+        if !keep_explicit && times.len() >= 2 {
+            let first = times[0];
+            if let Some(step) = times[1].0.checked_sub(first.0).filter(|&s| s > 0)
+                && let Ok(count) = i64::try_from(times.len() - 1)
+                && let Some(span) = step.checked_mul(count)
+                && let Some(last) = first.0.checked_add(span)
+                && times.last().is_some_and(|&p| p == Tick(last))
+                && times.windows(2).all(|p| p[1].0.checked_sub(p[0].0) == Some(step))
+            {
+                return Self::Uniform { first, step, len: times.len(), last: Tick(last) };
+            }
+        }
+        Self::Explicit(times)
+    }
+    fn heap_bytes(&self)->usize {match self{Self::Explicit(v)=>v.capacity().saturating_mul(std::mem::size_of::<Tick>()),Self::Uniform{..}=>0}}
+    fn is_empty(&self) -> bool { matches!(self,Self::Explicit(v) if v.is_empty()) }
+    fn explicit(&self) -> &[Tick] {
+        match self { Self::Explicit(v) => v, Self::Uniform { .. } => &[] }
+    }
+    fn get(&self, ordinal: usize) -> Option<Tick> {
+        match self {
+            Self::Explicit(v) => v.get(ordinal).copied(),
+            Self::Uniform { first, step, len, .. } if ordinal < *len =>
+                Some(Tick(first.0 + *step * ordinal as i64)),
+            Self::Uniform { .. } => None,
+        }
+    }
+    fn current(&self, at: Tick) -> usize {
+        match self {
+            Self::Explicit(v) => v.partition_point(|&pts| pts <= at).saturating_sub(1),
+            Self::Uniform { first, step, len, last } => {
+                if at <= *first { 0 }
+                else if at >= *last { len-1 }
+                else { ((at.0-first.0) / *step) as usize }
+            }
+        }
+    }
+    fn at_or_before(&self, at: Tick) -> Option<Tick> { self.get(self.current(at)) }
+    fn adjacent(&self, anchor: Tick, forward: bool) -> Option<Tick> {
+        let current = self.current(anchor);
+        let ordinal = if forward { current.checked_add(1)? } else { current.checked_sub(1)? };
+        self.get(ordinal)
+    }
+}
+
 struct Shared {
     ctl: Mutex<Ctl>,
     queue: Mutex<VecDeque<QueuedFrame>>,
     current: Mutex<Option<Presentation>>,
-    indexed_frames: OnceLock<Vec<Tick>>,
+    indexed_frames: OnceLock<FrameIndex>,
+    index_bytes: (usize,usize),
+    native_index_bytes: AtomicUsize,
     stop: AtomicBool,
     video_wake: Wake,
     clock_wake: Wake,
@@ -237,6 +293,8 @@ impl Player {
             queue: Mutex::new(VecDeque::new()),
             current: Mutex::new(None),
             indexed_frames: OnceLock::new(),
+            index_bytes: media.diagnostic_index_bytes(),
+            native_index_bytes: AtomicUsize::new(0),
             stop: AtomicBool::new(false),
             video_wake: Wake::default(),
             clock_wake: Wake::new(!info.has_video() && info.has_audio()),
@@ -308,7 +366,7 @@ impl Player {
             .filter(|shown|shown.generation==c.generation)
             .and_then(|shown|shown.frame.exact());
         let anchor = c.frame_cursor.or(shown).unwrap_or_else(|| Tick::from_seconds_f64(c.position));
-        adjacent_frame(index, anchor, forward)
+        index.adjacent(anchor, forward)
     }
 
     /// Seek to the adjacent real presentation timestamp, only while paused.
@@ -374,6 +432,22 @@ impl Player {
         lock(&self.shared.ctl).playing
     }
 
+    /// Explicit dev sampling only. CPU frame payloads can share decoder cache allocations;
+    /// GPU surface dimensions are not allocations and are not counted as Rust heap.
+    pub fn report_memory_metrics(&self){
+        if !diag::enabled(){return}
+        diag::gauge("memory.container_sample_tables_heap_bytes",self.shared.index_bytes.0 as u64);
+        diag::gauge("memory.audio_packet_index_heap_bytes",self.shared.index_bytes.1 as u64);
+        diag::gauge("memory.native_decode_order_heap_bytes",self.shared.native_index_bytes.load(Ordering::Relaxed) as u64);
+        diag::gauge("memory.video_presentation_index_heap_bytes",self.shared.indexed_frames.get().map_or(0,FrameIndex::heap_bytes) as u64);
+        let (queue_bytes,queue_allocation)={let q=lock(&self.shared.queue);(
+            q.iter().filter_map(|f|match &f.frame{PresentationFrame::Cpu(x)=>Some(frame_bytes(x)),#[cfg(windows)] _=>None}).fold(0usize,usize::saturating_add),
+            q.capacity().saturating_mul(std::mem::size_of::<QueuedFrame>()))};
+        let current={let c=lock(&self.shared.current);c.as_ref().map_or(0,|f|match &f.frame{PresentationFrame::Cpu(x)=>frame_bytes(x),#[cfg(windows)] _=>0})};
+        diag::gauge("memory.video_queue_cpu_referenced_bytes",queue_bytes as u64);
+        diag::gauge("memory.video_queue_metadata_heap_bytes",queue_allocation as u64);
+        diag::gauge("memory.video_current_cpu_referenced_bytes",current as u64);
+    }
     pub fn state(&self) -> PlayerState {
         let c = lock(&self.shared.ctl);
         PlayerState { playing: transport_playing(c.playing, c.clock_playing, c.ended), position: c.position, duration: self.shared.duration, ended: c.ended }
@@ -492,6 +566,7 @@ impl Player {
 
 /// The current picture is the last actual PTS at or before the anchor, not a
 /// nominal frame interval. Before the first picture it displays the first one.
+#[cfg(test)]
 fn adjacent_frame(index: &[Tick], anchor: Tick, forward: bool) -> Option<Tick> {
     let current = index.partition_point(|&pts| pts <= anchor).saturating_sub(1);
     let target = if forward { current.checked_add(1)? } else { current.checked_sub(1)? };
@@ -510,9 +585,11 @@ impl Drop for Player {
 }
 
 fn video_loop(s: &Shared, media: &Media, #[cfg(windows)] mut producer:Option<Box<dyn VideoSurfaceSource>>) {
+    #[cfg(windows)]
+    s.native_index_bytes.store(producer.as_ref().map_or(0,|p|p.diagnostic_index_heap_bytes()),Ordering::Relaxed);
     let fd = s.frame_dur;
     // Build the lightweight index on the decode worker, never on the GUI thread.
-    let indexed = !s.indexed_frames.get_or_init(|| media.presentation_index()).is_empty();
+    let indexed = !s.indexed_frames.get_or_init(|| FrameIndex::new(media.presentation_index(),s.high_resources)).is_empty();
     // A timeline may legally seek to duration, but media samples occupy
     // [0, duration). Keep the clock at the chosen endpoint and request the
     // final picture just inside the file. Also cap nominal midpoint requests:
@@ -536,7 +613,10 @@ fn video_loop(s: &Shared, media: &Media, #[cfg(windows)] mut producer:Option<Box
         let fallback={
             let c=lock(&s.ctl);
             if c.generation!=g {continue;}
-            if c.surface_disabled {producer=None;}
+            if c.surface_disabled && producer.is_some() {
+                producer=None;
+                s.native_index_bytes.store(0,Ordering::Relaxed);
+            }
             c.surface_fallback
         };
         #[cfg(not(windows))]
@@ -558,7 +638,7 @@ fn video_loop(s: &Shared, media: &Media, #[cfg(windows)] mut producer:Option<Box
         let full = lock(&s.queue).len() >= if playing { ahead } else { 1 };
         if full || (next >= s.duration && !seeking_end) {
             cache.release_if_pressure();
-            if cache.warm_one(media,s.indexed_frames.get().map(Vec::as_slice).unwrap_or(&[])){continue;}
+            if cache.warm_one(media,s.indexed_frames.get().map(FrameIndex::explicit).unwrap_or(&[])){continue;}
             s.video_wake.wait(ticket,if cache.enabled(){Some(Duration::from_millis(500))}else{None});
             continue;
         }
@@ -574,8 +654,10 @@ fn video_loop(s: &Shared, media: &Media, #[cfg(windows)] mut producer:Option<Box
         let surface=if producer.is_some(){
             let at=exact.unwrap_or_else(||Tick::from_seconds_f64(target));
             let expected=s.indexed_frames.get().and_then(|index|
-                index.get(index.partition_point(|&p|p<=at).saturating_sub(1)).copied());
-            try_surface(&mut producer,expected,seen_gen)
+                index.at_or_before(at));
+            let result=try_surface(&mut producer,expected,seen_gen);
+            if producer.is_none(){s.native_index_bytes.store(0,Ordering::Relaxed);}
+            result
         }else{None};
         #[cfg(not(windows))]
         let surface:Option<PresentationFrame>=None;
@@ -1451,4 +1533,39 @@ mod exact_frame_step_tests {
 
 
 
+
+
+#[cfg(test)]
+mod frame_index_tests {
+    use super::*;
+    #[test]
+    fn exact_uniform_matches_explicit_across_boundaries() {
+        let v:Vec<Tick>=(0..20000).map(|i|Tick(-17+i*100)).collect();
+        let packed=FrameIndex::new(v.clone(),false);
+        assert!(matches!(&packed,FrameIndex::Uniform { .. }));
+        let explicit=FrameIndex::new(v.clone(),true);
+        assert!(matches!(&explicit,FrameIndex::Explicit(_)));
+        for at in [i64::MIN,-1000,-17,-16,82,83,100,100000,1999883,1999983,20000000,i64::MAX] {
+            let at=Tick(at);
+            assert_eq!(packed.at_or_before(at),explicit.at_or_before(at));
+            for forward in [true,false] { assert_eq!(packed.adjacent(at,forward),adjacent_frame(&v,at,forward)); }
+        }
+        for (i,&pts) in v.iter().enumerate(){assert_eq!(packed.get(i),Some(pts));}
+        assert_eq!(packed.get(v.len()),None);
+    }
+    #[test]
+    fn variable_and_extreme_timestamps_never_approximate() {
+        for v in [vec![],vec![Tick(0)],vec![Tick(0),Tick(2),Tick(3),Tick(6)],
+            vec![Tick(i64::MIN),Tick(0),Tick(i64::MAX)],vec![Tick(1),Tick(1)]] {
+            let packed=FrameIndex::new(v.clone(),false);
+            assert!(matches!(&packed,FrameIndex::Explicit(_)));
+            for n in 0..=v.len(){assert_eq!(packed.get(n),v.get(n).copied());}
+            for n in [i64::MIN,0,2,4,6,i64::MAX] {
+                let at=Tick(n);
+                assert_eq!(packed.at_or_before(at),v.get(v.partition_point(|&p|p<=at).saturating_sub(1)).copied());
+                for forward in [true,false]{assert_eq!(packed.adjacent(at,forward),adjacent_frame(&v,at,forward));}
+            }
+        }
+    }
+}
 

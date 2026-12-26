@@ -127,6 +127,8 @@ impl PresentationFrame {
 
 #[cfg(windows)]
 pub trait VideoSurfaceSource {
+    /// Exact heap bytes of the source's decode-order index, not GPU allocations.
+    fn diagnostic_index_heap_bytes(&self)->usize{0}
     /// Exact requested PTS in the file's presentation index. Return None to permanently fall back;
     /// drop this producer before starting CPU work so two decoders do not run concurrently.
     fn surface(&mut self, pts:Tick, generation:u64)->Option<VideoSurface>;

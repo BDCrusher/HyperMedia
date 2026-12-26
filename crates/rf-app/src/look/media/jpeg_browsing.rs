@@ -59,8 +59,7 @@ impl Preview {
         } = decode_jpeg_view_preview(path, MAX_SIDE).ok()?;
         let (b, _) = frames.pop()?;
         let byte_cost = b.data.len();
-        let frame = ::image::RgbaImage::from_raw(b.width, b.height, b.data)?;
-        let image = Arc::new(RenderImage::new(vec![::image::Frame::new(frame)]));
+        let image = crate::image_cache::into_render_image(b)?;
         let color = photo_metadata::PhotoColor::read(path);
         let motion = photo_view::motion_photo_candidate(path);
         if stamp(&std::fs::metadata(path).ok()?)? != expected {
@@ -328,10 +327,7 @@ impl MediaApp {
             {
                 return None;
             }
-            let raster = ::image::RgbaImage::from_raw(frame.width, frame.height, frame.data)?;
-            Some(Arc::new(RenderImage::new(vec![::image::Frame::new(
-                raster,
-            )])))
+            crate::image_cache::into_render_image(frame)
         });
         state.detail = Some(cx.spawn(async move |this, cx| {
             let detail = job.await;

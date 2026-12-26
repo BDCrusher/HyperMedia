@@ -191,6 +191,10 @@ impl Media {
     pub(crate) fn indexed_mp4(&self)->Option<Arc<Mp4Source>>{match &self.indexed{Some(IndexedSource::Mp4(m))=>Some(m.clone()),_=>None}}
     pub(crate) fn indexed_mkv(&self)->Option<Arc<MkvSource>>{match &self.indexed{Some(IndexedSource::Matroska(m))=>Some(m.clone()),_=>None}}
     pub(crate) fn indexed_picture_at(&self,at:Tick)->Option<Tick>{match &self.indexed{Some(IndexedSource::Mp4(m))=>m.picture_pts(at),Some(IndexedSource::Matroska(m))=>m.picture_pts(at),None=>None}}
+    pub(crate) fn diagnostic_index_bytes(&self)->(usize,usize){
+        match &self.indexed{Some(IndexedSource::Mp4(m))=>m.diagnostic_index_bytes(),
+            Some(IndexedSource::Matroska(m))=>m.diagnostic_index_bytes(),None=>(0,0)}
+    }
     pub(crate) fn presentation_index(&self) -> Vec<Tick> {
         match &self.indexed {
             Some(IndexedSource::Mp4(m)) => m.presentation_index(),

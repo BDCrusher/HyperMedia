@@ -55,6 +55,8 @@ struct Report {
     #[serde(flatten)] trace: recorder::Summary,
     usage: Usage,
     playback: PlaybackTotals,
+    #[cfg(feature = "heap-profile")]
+    heap_profile: crate::heap_profile::Snapshot,
 }
 
 struct Worker {
@@ -139,6 +141,7 @@ impl MediaApp {
         let start_counter=player::snapshot();
         let epoch=recorder::start();
         self.report_thumbnail_cache();
+        self.report_memory_breakdown(cx);
         self.diagnostics.latest=None;
         self.diagnostics.series.clear();
         let stop=Arc::new(AtomicBool::new(false));
@@ -157,8 +160,11 @@ impl MediaApp {
                 let usage=sampler.sample();
                 let now=player::snapshot();
                 peak=peak.max(now.cached_bytes);
+                // Capture requested heap before duplicating the bounded report map.
+                #[cfg(feature = "heap-profile")]
+                let heap_profile=crate::heap_profile::snapshot();
                 let Some(trace)=recorder::snapshot(epoch) else { break };
-                let report=Arc::new(Report{schema:1,app_version:env!("CARGO_PKG_VERSION"),trace,usage,playback:PlaybackTotals::delta(start_counter,now,peak)});
+                let report=Arc::new(Report{schema:1,app_version:env!("CARGO_PKG_VERSION"),trace,usage,playback:PlaybackTotals::delta(start_counter,now,peak),#[cfg(feature = "heap-profile")] heap_profile});
                 if let Some(dest)=file.as_mut(){
                     let written=serde_json::to_writer(&mut *dest,report.as_ref()).is_ok()
                         && dest.write_all(b"\n").is_ok()&&dest.flush().is_ok();
@@ -179,6 +185,7 @@ impl MediaApp {
                             if app.diagnostics.series.len()>=MAX_SECONDS as usize+4 { app.diagnostics.series.remove(0); }
                             app.diagnostics.series.push((report.trace.elapsed_ms,report.usage));
                             app.diagnostics.latest=Some(report);
+                            app.report_memory_breakdown(cx);
                             if app.page==Page::Settings && !app.expanded { cx.notify(); }
                         }).is_err(){break;}
                     }
@@ -187,6 +194,23 @@ impl MediaApp {
             }
         }
         cx.notify();
+    }
+
+    fn report_memory_breakdown(&self,cx:&App) {
+        if !recorder::enabled(){return}
+        let photo=self.photo.as_ref().and_then(|(_,photo)|match photo {
+            super::Photo::Ready(image)=>Some(image),super::Photo::Loading(image)=>image.as_ref(),super::Photo::Failed=>None});
+        self.photo_view.report_memory_metrics(photo);
+        self.report_thumbnail_cache();
+        if let Some(media)=&self.media{media.read(cx).report_memory_metrics();}
+        else {
+            for key in ["memory.container_sample_tables_heap_bytes","memory.audio_packet_index_heap_bytes","memory.video_presentation_index_heap_bytes",
+                "memory.video_queue_cpu_referenced_bytes","memory.video_queue_metadata_heap_bytes","memory.video_current_cpu_referenced_bytes",
+                "memory.video_visual_current_pixels_bytes","memory.video_visual_previous_pixels_bytes","memory.music_cover_pixels_bytes",
+                "memory.music_backdrop_pixels_bytes","memory.music_waveform_heap_bytes","memory.native_decode_order_heap_bytes"] {
+                recorder::gauge(key,0);
+            }
+        }
     }
 
     pub(super) fn diagnostics_settings(&self,p:Palette,cx:&mut Context<Self>)->Div {
@@ -207,11 +231,38 @@ impl MediaApp {
                     let u=&r.usage;
                     details=details.child(line("CPU (% of one logical core)",fmt_pct(u.cpu_percent_one_logical_core)))
                         .child(line("Private commit",fmt_mib(u.private_commit_bytes)))
-                        .child(line("Physical working set",fmt_mib(u.working_set_bytes)))
+                        .child(line("Total RAM (physical working set)",fmt_mib(u.working_set_bytes)))
+                        .child(line("Private RAM",fmt_mib(u.private_working_set_bytes)))
+                        .child(line("Peak total RAM",fmt_mib(u.peak_working_set_bytes)))
+                        .child(line("Shared commit",fmt_mib(u.shared_commit_bytes)))
                         .child(line("Dedicated GPU memory",fmt_mib(u.gpu_dedicated_bytes)))
                         .child(line("Shared GPU memory",fmt_mib(u.gpu_shared_bytes)))
                         .child(line("GPU video decode / 3D / copy",format!("{} / {} / {}",fmt_pct(u.gpu_decode_percent),fmt_pct(u.gpu_3d_percent),fmt_pct(u.gpu_copy_percent))))
                         .child(line("Samples in report",d.series.len().to_string()));
+                    #[cfg(feature = "heap-profile")]
+                    {
+                        details=details.child(line("Rust heap: live requested",fmt_mib(Some(r.heap_profile.live_requested_bytes))))
+                            .child(line("Rust heap: lifetime peak requested",fmt_mib(Some(r.heap_profile.lifetime_peak_requested_bytes))))
+                            .child(line("Live Rust allocations",r.heap_profile.live_allocations.to_string()))
+                            .child(div().text_xs().text_color(p.text_secondary).child("Profiling build only: requested Rust heap bytes exclude Windows, driver allocations, allocator overhead, and GPU memory. Allocation counting affects timing; compare clean builds separately."));
+                    }
+                    for (key,title) in [("memory.container_sample_tables_heap_bytes","Container sample tables"),
+                       ("memory.audio_packet_index_heap_bytes","Audio packet index"),
+                       ("memory.video_presentation_index_heap_bytes","Video timestamp index"),
+                       ("memory.native_decode_order_heap_bytes","Native decode order index"),
+                       ("memory.video_queue_cpu_referenced_bytes","Queued CPU frame pixels"),
+                       ("memory.video_current_cpu_referenced_bytes","Current CPU frame pixels"),
+                       ("memory.video_visual_current_pixels_bytes","Current video render pixels"),
+                       ("memory.photo_retained_unique_pixels_bytes","Photo pixels (unique retained)"),
+                       ("thumb.cache_cpu_pixel_bytes","Library thumbnail pixels"),
+                       ("memory.music_cover_pixels_bytes","Music cover pixels"),
+                       ("memory.music_backdrop_pixels_bytes","Music background pixels"),
+                       ("memory.music_waveform_heap_bytes","Music waveform")] {
+                        if let Some(bytes)=r.trace.metrics.get(key).and_then(|m|m.gauge) {
+                            details=details.child(line(title,fmt_mib(Some(bytes))));
+                        }
+                    }
+                    details=details.child(div().text_xs().text_color(p.text_secondary).child("Component figures are requested heap or referenced pixel bytes (some references may share allocations). Do not sum these as process RAM."));
                     let recent:Vec<_>=d.series.iter().rev().take(8).filter_map(|(_,u)|u.cpu_percent_one_logical_core).collect();
                     if !recent.is_empty(){
                         let mean=recent.iter().sum::<f64>()/recent.len() as f64;

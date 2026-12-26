@@ -40,7 +40,16 @@ fn direct_planar(buf:AudioBufferRef<'_>)->Vec<Vec<f32>>{
     }
 }
 
+fn test_codec(key: &str) -> bool {
+    std::env::var_os(key).as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
 enum Inner {
+    /// Experimental fast mono/stereo Opus. No switching decoder midstream:
+    /// predictor state belongs to the selected backend.
+    Opus1 { dec: Box<opus1::OpusDecoder>, scratch: Vec<f32> },
+    /// Packet-level Vorbis preserves Ogg granule trimming in the container.
+    RustyVorbis { dec: Box<rusty_vorbis::decode::Decoder>, scratch: Vec<f32>, order: Option<&'static [usize]> },
     /// Our own AAC-LC decoder. `up` interpolates HE-AAC's core to the output rate (see [`Upsample2x`]).
     /// Surround output is reordered to WAV/SMPTE order (see [`aac_to_wav_order`]).
     Aac { dec: Box<filmcraft_aac::Decoder>, asc: Vec<u8>, up: Option<Box<Upsample2x>> },
@@ -144,6 +153,10 @@ impl PacketDecoder {
                 inner: Inner::Aac { dec: dec.clone(), asc: asc.clone(), up: up.clone() },
                 channels: self.channels,
             }),
+            Inner::Opus1 { dec, .. } if common_opus || crate::audio_checkpoint::opus_enabled() => Some(Self {
+                inner: Inner::Opus1 { dec: dec.clone(), scratch: Vec::new() },
+                channels: self.channels,
+            }),
             Inner::Opus { dec, order } if common_opus || crate::audio_checkpoint::opus_enabled() => Some(Self {
                 inner: Inner::Opus { dec: if common_opus || compact_opus_checkpoint(){Box::new(dec.compact_checkpoint())}else{dec.clone()}, order: *order },
                 channels: self.channels,
@@ -160,6 +173,31 @@ impl PacketDecoder {
         let dec = symphonia::default::get_codecs().make(&p, &DecoderOptions::default()).map_err(|e| CodecError::Unsupported(e.to_string()))?;
         Ok(Self { inner: Inner::Symphonia(dec), channels: 0 })
     }
+    pub(crate) fn fast_vorbis_packet_frames(&self, data:&[u8]) -> Option<Result<usize>> {
+        match &self.inner {
+            Inner::RustyVorbis { dec, .. } => Some(dec.packet_frames(data).map_err(|e|CodecError::Decode(e.to_string()))),
+            _ => None,
+        }
+    }
+    pub(crate) fn is_fast_vorbis(&self) -> bool { matches!(self.inner, Inner::RustyVorbis { .. }) }
+    pub(crate) fn is_fast_opus(&self) -> bool { matches!(self.inner, Inner::Opus1 { .. }) }
+    pub(crate) fn vorbis_ogg(headers: &[Vec<u8>], rate: u32, allow_fast: bool) -> Result<Self> {
+        if headers.len() < 3 { return Err(CodecError::Decode("Vorbis missing headers".into())); }
+        if allow_fast && std::env::var_os("HYPERMEDIA_TEST_RUSTY_VORBIS").as_deref()!=Some(std::ffi::OsStr::new("0"))
+            && let Ok(dec) = rusty_vorbis::decode::Decoder::new(&headers[0], &headers[1], &headers[2])
+        {
+            let ch = dec.channels();
+            if (1..=2).contains(&ch) {
+                let size = dec.max_frames_per_packet().saturating_mul(ch);
+                if size <= 65_536 {
+                    return Ok(Self { inner: Inner::RustyVorbis { dec: Box::new(dec), scratch: vec![0.0;size], order:vorbis_to_wav_order(ch) }, channels:ch });
+                }
+            }
+        }
+        let mut extra=headers[0].clone();extra.extend_from_slice(&headers[2]);
+        Self::new(symphonia::core::codecs::CODEC_TYPE_VORBIS,rate,Some(extra))
+    }
+
     /// AAC: our decoder for AAC-LC and the AAC-LC core of HE-AAC (v1/v2); symphonia for other
     /// object types. `sample_rate` is the stream's output rate: when it is twice the core rate
     /// (HE-AAC, see [`aac_output_rate`]) the decoded core is upsampled to it.
@@ -173,6 +211,14 @@ impl PacketDecoder {
     /// Opus from an `OpusHead` (Matroska `CodecPrivate`, Ogg) or a `dOps` box payload. Output is
     /// 48 kHz; pre-skip is *not* trimmed here (Matroska `CodecDelay` / MP4 edit lists do that).
     pub fn opus(head: filmcraft_opus::OpusHead) -> Result<Self> {
+        if test_codec("HYPERMEDIA_TEST_OPUS1") && head.mapping_family == 0 && head.streams == 1 && (1..=2).contains(&head.channels) {
+            let ch = if head.channels == 1 { opus1::Channels::Mono } else { opus1::Channels::Stereo };
+            if let Ok(mut fast) = opus1::OpusDecoder::new(opus1::SampleRate::Hz48000, ch) {
+                fast.set_gain(head.output_gain);
+                if std::env::var_os("HYPERMEDIA_TEST_CODEC_TRACE").is_some(){eprintln!("codec-route: opus1");}
+                return Ok(Self { inner: Inner::Opus1 { dec: Box::new(fast), scratch: vec![0.0; 5760 * head.channels] }, channels: head.channels });
+            }
+        }
         let dec = filmcraft_opus::Decoder::from_head(head, OPUS_RATE).map_err(|e| CodecError::Unsupported(format!("Opus: {e}")))?;
         let channels = dec.channels();
         let order = if dec.head().mapping_family == 1 { vorbis_to_wav_order(channels) } else { None };
@@ -215,7 +261,7 @@ impl PacketDecoder {
     }
     /// Whether this decodes Opus (which needs [`OPUS_PRE_ROLL`] of pre-roll after a seek).
     pub fn is_opus(&self) -> bool {
-        matches!(self.inner, Inner::Opus { .. })
+        matches!(self.inner, Inner::Opus { .. } | Inner::Opus1 { .. })
     }
     pub fn for_isobmff(c: &filmcraft_isobmff::CodecConfig, rate: u32) -> Result<Self> {
         use filmcraft_isobmff::CodecConfig as C;
@@ -255,6 +301,28 @@ impl PacketDecoder {
                 let out = reorder(out, *order);
                 self.channels = out.len();
                 return Ok(out);
+            }
+            Inner::Opus1 { dec, scratch } => {
+                let channels = self.channels;
+                scratch.resize(5760 * channels, 0.0);
+                let conceal = match dec.last_packet_duration() { 0 => 960, n => n.clamp(120,5760) };
+                let frames = match if data.is_empty() { dec.decode(&[], conceal, scratch) } else { dec.decode(data, 5760, scratch) } {
+                    Ok(n) => n,
+                    Err(_) => dec.decode(&[], conceal, scratch).map_err(|e| CodecError::Decode(e.to_string()))?,
+                };
+                if frames.checked_mul(channels).is_none_or(|n| n > scratch.len()) {
+                    return Err(CodecError::Decode("Opus1 invalid output length".into()));
+                }
+                return Ok((0..channels).map(|c| scratch[..frames * channels].chunks_exact(channels).map(|row| row[c]).collect()).collect());
+            }
+
+            Inner::RustyVorbis { dec, scratch, order } => {
+                let ch = dec.channels();
+                let frames = dec.decode_interleaved(data, scratch).map_err(|e| CodecError::Decode(e.to_string()))?;
+                if frames.checked_mul(ch).is_none_or(|n|n>scratch.len()) { return Err(CodecError::Decode("Vorbis output length".into())); }
+                let out = (0..ch).map(|c| scratch[..frames*ch].chunks_exact(ch).map(|row|row[c]).collect()).collect();
+                self.channels = ch;
+                return Ok(reorder(out,*order));
             }
             Inner::Symphonia(d) => d,
             Inner::AacPending => return Err(CodecError::Decode("AAC: no configuration yet".into())),
@@ -353,6 +421,8 @@ impl PacketDecoder {
             }
             Inner::Mpa(d) => d.reset(),
             Inner::Opus { dec, .. } => dec.reset(),
+            Inner::Opus1 { dec, .. } => dec.reset_state(),
+            Inner::RustyVorbis { dec, .. } => dec.reset(),
             Inner::Symphonia(d) => d.reset(),
             Inner::Ac3(d) => d.reset(),
             Inner::AacPending | Inner::MpegPending(_) => {}

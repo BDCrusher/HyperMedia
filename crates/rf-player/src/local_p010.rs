@@ -13,7 +13,7 @@ pub struct LocalP010 {
     movie:NativeMovie,
     decoder:MfDecoder,
     viewport:Arc<AtomicU64>,
-    sorted:Vec<u32>,
+    sorted:PresentationOrder,
     size:(u32,u32),
     bits:u32,
     history_len:usize,
@@ -21,6 +21,77 @@ pub struct LocalP010 {
     fed:bool,
     drained:bool,
     startup_reported:bool,
+}
+/// The demuxer owns the timestamps. For streams already in presentation order,
+/// the decode index is just the ordinal, so no heap table is needed. Short
+/// reordered clips need only two bytes per sample; longer clips keep u32.
+enum PresentationOrder {
+    Identity(usize),
+    Compact(Vec<u16>),
+    Wide(Vec<u32>),
+}
+impl PresentationOrder {
+    fn new<K: Ord>(len: usize, mut key: impl FnMut(u32) -> K) -> Result<Self, &'static str> {
+        let limit = u32::try_from(len).map_err(|_| "too many presentation samples")?;
+        if limit == 0 { return Ok(Self::Identity(0)); }
+        let mut prev = key(0);
+        let mut ordered = true;
+        for i in 1..limit {
+            let current = key(i);
+            if current <= prev { ordered = false; break; }
+            prev = current;
+        }
+        if ordered { return Ok(Self::Identity(len)); }
+        if len <= u16::MAX as usize + 1 {
+            let mut indices: Vec<u16> = (0..limit).map(|i| i as u16).collect();
+            indices.sort_unstable_by_key(|&i| key(u32::from(i)));
+            if indices.windows(2).any(|w| key(u32::from(w[0])) == key(u32::from(w[1]))) {
+                return Err("ambiguous presentation timestamps");
+            }
+            Ok(Self::Compact(indices))
+        } else {
+            let mut indices: Vec<u32> = (0..limit).collect();
+            indices.sort_unstable_by_key(|&i| key(i));
+            if indices.windows(2).any(|w| key(w[0]) == key(w[1])) {
+                return Err("ambiguous presentation timestamps");
+            }
+            Ok(Self::Wide(indices))
+        }
+    }
+    fn len(&self) -> usize {
+        match self { Self::Identity(n) => *n, Self::Compact(v) => v.len(), Self::Wide(v) => v.len() }
+    }
+    fn heap_bytes(&self)->usize{
+        match self{Self::Identity(_)=>0,Self::Compact(v)=>v.capacity().saturating_mul(2),Self::Wide(v)=>v.capacity().saturating_mul(4)}
+    }
+    fn first(&self) -> Option<u32> {
+        (self.len() != 0).then(|| self.decode_index(0))
+    }
+    fn decode_index(&self, ordinal: usize) -> u32 {
+        match self {
+            Self::Identity(n) => { assert!(ordinal < *n); ordinal as u32 }
+            Self::Compact(v) => u32::from(v[ordinal]),
+            Self::Wide(v) => v[ordinal],
+        }
+    }
+    fn find<K: Ord>(&self, target: &K, mut key: impl FnMut(u32) -> K) -> Result<usize, usize> {
+        match self {
+            Self::Compact(v) => v.binary_search_by_key(target, |&i| key(u32::from(i))),
+            Self::Wide(v) => v.binary_search_by_key(target, |&i| key(i)),
+            Self::Identity(n) => {
+                let (mut lo, mut hi) = (0, *n);
+                while lo < hi {
+                    let mid = lo + (hi - lo) / 2;
+                    match key(mid as u32).cmp(target) {
+                        std::cmp::Ordering::Less => lo = mid + 1,
+                        std::cmp::Ordering::Greater => hi = mid,
+                        std::cmp::Ordering::Equal => return Ok(mid),
+                    }
+                }
+                Err(lo)
+            }
+        }
+    }
 }
 enum NativeMovie { Mp4(Arc<Mp4Source>), Mkv(Arc<MkvSource>) }
 impl NativeMovie {
@@ -108,17 +179,14 @@ impl LocalP010 {
         let history_len=if bits==10 && size==(1920,1080)
             && std::env::var("HYPERMEDIA_TEST_FHD_HISTORY_10").as_deref()==Ok("1") {10} else {16};
         decoder.set_history(history_len);
-        // The native gate bounds tracks to two million samples. The demuxer
-        // already owns both timestamps, so store only the decode index.
-        let mut sorted=(0..t.samples.len() as u32).collect::<Vec<_>>();
+        // Exact timestamp validation is unchanged; omit the table for an
+        // already ordered track, and compact short reordered sample indices.
         let presentation=|i:u32|t.presentation_pts(i as usize);
-        sorted.sort_unstable_by_key(|&i|presentation(i));
-        if sorted.windows(2).any(|w|presentation(w[0])==presentation(w[1])) {
-            return Err("ambiguous presentation timestamps".into());
-        }
-        if sorted.first().and_then(|&i|presentation(i))!=Some(0) {
+        let sorted=PresentationOrder::new(t.samples.len(),presentation).map_err(str::to_owned)?;
+        if sorted.first().and_then(presentation)!=Some(0) {
             return Err("trimmed first picture requires CPU fallback".into());
         }
+        // Player retains the index allocation count for on-demand diagnostics.
         let first=t.sync_sample_before(0);
         let packet=movie.native_video_sample(first).map_err(|e|e.to_string())?;
         if first!=0 || !decoder.verified_restart(&packet){return Err("first sample is not valid IDR".into());}
@@ -133,10 +201,10 @@ impl LocalP010 {
         let size=decoder.native_rec709_size(8).ok_or("require progressive native SDR Rec.709")?;
         if size!=(1920,1080) && !(size==(1280,720)&&nv12_hd_enabled()){return Err("unsupported native Matroska size".into());}
         let movie=NativeMovie::Mkv(movie);
-        let mut sorted=(0..movie.count() as u32).collect::<Vec<_>>();
-        sorted.sort_unstable_by_key(|&i|movie.time(i as usize));
-        if sorted.first().and_then(|&i|movie.time(i as usize))!=Some(Tick::ZERO) || sorted.windows(2).any(|w|movie.time(w[0] as usize)==movie.time(w[1] as usize)){return Err("ambiguous Matroska timeline".into());}
+        let sorted=PresentationOrder::new(movie.count(),|i|movie.time(i as usize)).map_err(|_|"ambiguous Matroska timeline".to_owned())?;
+        if sorted.first().and_then(|i|movie.time(i as usize))!=Some(Tick::ZERO){return Err("ambiguous Matroska timeline".into());}
         if movie.sync(0)!=0 || !decoder.verified_restart(&movie.packet(0)?){return Err("first Matroska sample is not valid IDR".into());}
+        // Player retains the index allocation count for on-demand diagnostics.
         decoder.set_history(16);
         if let Some(t)=startup{crate::diagnostics::since("video.native_open_total",t);}
         Ok(Self{movie,decoder,viewport,sorted,size,bits:8,history_len:16,next:0,fed:false,drained:false,startup_reported:false})
@@ -148,9 +216,9 @@ impl LocalP010 {
                 let scale=i64::from(track.timescale);
                 let p=pts.to_rational_round(1,scale);
                 if Tick::from_rational(p,1,scale)!=pts{return Err("not exact indexed time".into());}
-                self.sorted.binary_search_by_key(&Some(p),|&i|track.presentation_pts(i as usize))
+                self.sorted.find(&Some(p),|i|track.presentation_pts(i as usize))
             }
-            NativeMovie::Mkv(m)=>self.sorted.binary_search_by_key(&pts,|&i|m.native_video_time(i as usize)),
+            NativeMovie::Mkv(m)=>self.sorted.find(&pts,|i|m.native_video_time(i as usize)),
         };
         result.map_err(|_|"sample not indexed".into())
     }
@@ -172,7 +240,7 @@ impl LocalP010 {
         let(w,h)=((bits>>32) as u32,bits as u32);
         if w==0||h==0||w>4096||h>2304{return Err("native viewport missing or out of bounds".into())}
         let ordinal=self.indexed_ordinal(pts)?;
-        let index=self.sorted[ordinal] as usize;
+        let index=self.sorted.decode_index(ordinal) as usize;
         let raw=self.movie.raw(index);
         if !self.decoder.has_history_pts(raw){
             let reset=self.drained
@@ -188,7 +256,7 @@ impl LocalP010 {
                 let reset_start=profile.then(std::time::Instant::now);
                 self.decoder.reset();
                 if let Some(at)=reset_start{reset_measure=Some((begin,at.elapsed()));}
-                let retain_from=self.movie.raw(self.sorted[ordinal.saturating_sub(self.history_len-1)] as usize);
+                let retain_from=self.movie.raw(self.sorted.decode_index(ordinal.saturating_sub(self.history_len-1)) as usize);
                 self.decoder.probe_set_before(retain_from);
                 if std::env::var("HYPERMEDIA_TEST_SKIP_DISPOSABLE_PREROLL").as_deref()!=Ok("0"){
                     seek_skip_before=Some(retain_from);
@@ -249,6 +317,7 @@ impl LocalP010 {
     }
 }
 impl VideoSurfaceSource for LocalP010 {
+    fn diagnostic_index_heap_bytes(&self)->usize{self.sorted.heap_bytes()}
     fn surface(&mut self,pts:Tick,generation:u64)->Option<VideoSurface>{
         match self.get(pts) {
             Ok(frame)=>Some(frame),
@@ -268,6 +337,42 @@ impl VideoSurfaceSource for LocalP010 {
 
 #[cfg(test)]
 mod tests{
+    #[test]
+    fn ordered_timeline_uses_no_index_allocation() {
+        let order=PresentationOrder::new(2_000_000,|i|Some(i64::from(i)*3)).unwrap();
+        assert!(matches!(&order,PresentationOrder::Identity(2_000_000)));
+        assert_eq!(order.first(),Some(0));
+        assert_eq!(order.find(&Some(2_999_997),|i|Some(i64::from(i)*3)),Ok(999_999));
+        assert_eq!(order.find(&Some(1),|i|Some(i64::from(i)*3)),Err(1));
+        assert_eq!(order.decode_index(1_999_999),1_999_999);
+    }
+    #[test]
+    fn reordered_timeline_matches_full_sort_and_lookup() {
+        for len in [0usize,1,5,65536,65537,200000] {
+            let time=|i:u32| if i%4==1 && (i as usize+1)<len {i+1} else if i%4==2 {i-1}else{i};
+            let order=PresentationOrder::new(len,time).unwrap();
+            let mut expected:Vec<u32>=(0..len as u32).collect();
+            expected.sort_unstable_by_key(|&i|time(i));
+            assert_eq!(order.len(),expected.len());
+            assert_eq!(order.first(),expected.first().copied());
+            if len>=5 && len<=65536 { assert!(matches!(&order,PresentationOrder::Compact(_))); }
+            if len>65536 { assert!(matches!(&order,PresentationOrder::Wide(_))); }
+            for (ordinal,&idx) in expected.iter().enumerate() {
+                assert_eq!(order.decode_index(ordinal),idx);
+                assert_eq!(order.find(&time(idx),time),Ok(ordinal));
+            }
+            assert_eq!(order.find(&(len as u32+2),time),Err(len));
+        }
+    }
+    #[test]
+    fn duplicate_and_missing_keys_keep_existing_order_validation() {
+        assert!(PresentationOrder::new(3,|i|[0,1,1][i as usize]).is_err());
+        assert!(PresentationOrder::new(3,|i|[2,0,2][i as usize]).is_err());
+        let ordered=PresentationOrder::new(3,|i|[None,Some(0),Some(3)][i as usize]).unwrap();
+        assert_eq!(ordered.first().and_then(|i|[None,Some(0),Some(3)][i as usize]),None);
+        assert!(PresentationOrder::new(3,|i|[None,None,Some(3)][i as usize]).is_err());
+    }
+
     use super::*;
 #[test]
     #[ignore="real hardware seek and independent exact capture benchmark"]
@@ -290,7 +395,7 @@ mod tests{
             let a=n.decoder.timings();let start=std::time::Instant::now();
             drop(n.get(at).unwrap());
             let elapsed=start.elapsed();let b=n.decoder.timings();
-            let raw=n.movie.raw(n.sorted[n.indexed_ordinal(at).unwrap()] as usize);
+            let raw=n.movie.raw(n.sorted.decode_index(n.indexed_ordinal(at).unwrap()) as usize);
             let gpu=n.decoder.recall(raw).unwrap().unwrap();let gpu_hash=hash(&gpu.frame.data);
             let now=std::time::Instant::now();let cpu=media.exact_export_frame_at(at).unwrap();let cap=now.elapsed();
             let cpu_hash=hash(&cpu.planes);
@@ -312,7 +417,7 @@ mod tests{
         for ordinal in [0,1,59,240,90,682,562,563] {
             let at=timeline[ordinal];
             drop(n.get(at).expect("exact Matroska picture"));
-            let raw=n.movie.raw(n.sorted[ordinal] as usize);
+            let raw=n.movie.raw(n.sorted.decode_index(ordinal) as usize);
             n.decoder.compare_shared_yuv_planes(raw,&[n.size,(832,468),(831,469)]).expect("exact GPU surface bytes");
             println!("MKV native exact frame {ordinal} at {at:?}");
         }
@@ -329,7 +434,7 @@ mod tests{
             let pts=Tick::from_rational(frame,1,60);
             drop(native.get(pts).expect("exact shared surface"));
             let ordinal=native.indexed_ordinal(pts).unwrap();
-            let raw=native.movie.raw(native.sorted[ordinal] as usize);
+            let raw=native.movie.raw(native.sorted.decode_index(ordinal) as usize);
             let decoded=native.decoder.recall(raw).unwrap().expect("packed frame recall");
             let mut fingerprint=std::collections::hash_map::DefaultHasher::new();
             if let filmcraft_frame::PixelData::Yuv16{planes,bits,..}=decoded.frame.data {
@@ -355,7 +460,7 @@ mod tests{
                 drop(native.get(pts).expect("exact shared surface"));
                 let elapsed=at.elapsed().as_secs_f64()*1000.;
                 let ordinal=native.indexed_ordinal(pts).unwrap();
-                let raw=native.movie.raw(native.sorted[ordinal] as usize);
+                let raw=native.movie.raw(native.sorted.decode_index(ordinal) as usize);
                 let pixels=native.decoder.paint(raw,832,468,true).expect("actual exact pixel readback");
                 let mut hasher=std::collections::hash_map::DefaultHasher::new();
                 pixels.hash(&mut hasher);
@@ -374,7 +479,7 @@ mod tests{
             let pts=Tick::from_rational(frame,1,60);
             drop(native.get(pts).expect("exact native texture"));
             let ordinal=native.indexed_ordinal(pts).unwrap();
-            let raw=native.movie.raw(native.sorted[ordinal] as usize);
+            let raw=native.movie.raw(native.sorted.decode_index(ordinal) as usize);
             native.decoder.prove_packed_p010(raw).expect("exact P010 history packing");
         }
     }
@@ -390,7 +495,7 @@ mod tests{
             let pts=Tick::from_rational(frame,1,60);
             drop(native.get(pts).expect("exact native texture"));
             let ordinal=native.indexed_ordinal(pts).unwrap();
-            let raw=native.movie.raw(native.sorted[ordinal] as usize);
+            let raw=native.movie.raw(native.sorted.decode_index(ordinal) as usize);
             native.decoder.compare_shared_yuv_planes(raw,&sizes).expect("exact cross-device GPU output");
             println!("Shared YUV plane readback matched all bytes: frame {frame}, sizes {sizes:?}");
         }
@@ -407,7 +512,7 @@ mod tests{
             let pts=Tick::from_rational(frame,1,60);
             drop(native.get(pts).expect("exact native texture"));
             let ordinal=native.indexed_ordinal(pts).unwrap();
-            let raw=native.movie.raw(native.sorted[ordinal] as usize);
+            let raw=native.movie.raw(native.sorted.decode_index(ordinal) as usize);
             native.decoder.compare_identity_shader(raw,&sizes).expect("exact GPU output");
             println!("all output bytes matched at frame {frame}, sizes {sizes:?}");
         }

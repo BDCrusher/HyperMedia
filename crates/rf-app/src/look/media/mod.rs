@@ -10,6 +10,7 @@ mod dialogs;
 mod catalog;
 mod mp4_kind;
 mod diagnostics;
+mod comparison;
 mod thumb_cache;
 mod seek_preview;
 mod dlna;
@@ -361,6 +362,7 @@ struct MediaApp {
     remembered_current: bool,
     player_settings: player_settings::PlayerSettings,
     diagnostics: diagnostics::Diagnostics,
+    comparison: comparison::Comparison,
     system_transport: Option<system_transport::Session>,
     thumbnail_transport: Option<taskbar_transport::Session>,
     thumbnail_attempt: Option<std::time::Instant>,
@@ -450,6 +452,7 @@ impl MediaApp {
             remembered_current: false,
             player_settings: player_settings::PlayerSettings::load(),
             diagnostics: diagnostics::Diagnostics::default(),
+            comparison: comparison::Comparison::default(),
             system_transport: None,
             thumbnail_transport: None,
             thumbnail_attempt: None,
@@ -1119,7 +1122,7 @@ impl MediaApp {
                             if this.jpeg_browsing.generation() != expected_generation { return; }
                             if let Some((path, Photo::Loading(stage))) = &mut this.photo
                                 && path == &expected_source
-                                && let Some(image) = crate::image_cache::to_render_image(&pixels)
+                                && let Some(image) = crate::image_cache::into_render_image(pixels)
                             {
                                 *stage = Some(image);
                                 diag::count("image.jxl_progressive_previews", 1);
@@ -1143,26 +1146,47 @@ impl MediaApp {
                     if let Photo::Loading(Some(partial)) = std::mem::replace(photo, Photo::Loading(None)) {
                         cx.drop_image(partial, None);
                     }
-                    if let Some((decoded, page_sizes)) = result.filter(|(decoded, _)| !decoded.frames.is_empty())
+                    let mut buffered_frames = None;
+                    if let Some((mut decoded, page_sizes)) = result.filter(|(decoded, _)| !decoded.frames.is_empty())
                         && let Some(image) = {
                             let _span = diag::Span::new("image.wrap_render_image_cpu");
-                            crate::image_cache::to_render_image(&decoded.frames[0].0)
+                            if diag::enabled() {
+                                let bytes = decoded.frames.iter().map(|frame| frame.0.data.len() as u64).sum();
+                                diag::gauge("image.decoded_cpu_pixel_bytes_at_open", bytes);
+                            }
+                            if decoded.frames.len() == 1 {
+                                let first = &mut decoded.frames[0].0;
+                                crate::image_cache::into_render_image(rf_win::thumbs::Bgra {
+                                    width: first.width, height: first.height,
+                                    data: std::mem::take(&mut first.data),
+                                })
+                            } else {
+                                // All decoded pages already own their pixels. Wrap once and
+                                // share the displayed frame rather than keep a second raster.
+                                // Keep failed-frame slots and delays to preserve page indexing.
+                                let frames: Vec<_> = std::mem::take(&mut decoded.frames)
+                                    .into_iter()
+                                    .map(|(pixels, delay)| (crate::image_cache::into_render_image(pixels), delay))
+                                    .collect();
+                                let first = frames.first().and_then(|(img, _)| img.clone());
+                                buffered_frames = Some(frames);
+                                first
+                            }
                         }
                     {
+                        let decoded_count = buffered_frames.as_ref().map_or(decoded.frames.len(), Vec::len);
                         if diag::enabled() {
                             diag::label("image.backend", decoded.source.diagnostics_label());
                             diag::gauge("image.original_width", u64::from(decoded.width));
                             diag::gauge("image.original_height", u64::from(decoded.height));
-                            diag::gauge("image.render_width", u64::from(decoded.frames[0].0.width));
-                            diag::gauge("image.render_height", u64::from(decoded.frames[0].0.height));
-                            diag::gauge("image.decoded_frame_count", decoded.frames.len() as u64);
+                            diag::gauge("image.render_width", image.size(0).width.0 as u64);
+                            diag::gauge("image.render_height", image.size(0).height.0 as u64);
+                            diag::gauge("image.decoded_frame_count", decoded_count as u64);
                             if let Some(stream) = &stream {
                                 diag::label("image.animation_stream_codec", stream.codec);
                                 diag::gauge("image.animation_stream_frames", stream.count as u64);
                                 if stream.codec == "WebP" { diag::gauge("image.webp_stream_frames", stream.count as u64); }
                             }
-                            let bytes = decoded.frames.iter().map(|frame| frame.0.data.len() as u64).sum();
-                            diag::gauge("image.decoded_cpu_pixel_bytes_at_open", bytes);
                         }
                         this.photo_view.metadata = Some((decoded.width, decoded.height, metadata.as_ref().map(|m| m.len())));
                         this.photo_view.set_modified(metadata.and_then(|m| m.modified().ok()));
@@ -1170,14 +1194,14 @@ impl MediaApp {
                         this.photo_view.motion_candidate=motion;
                         if motion {diag::count("image.motion_photo_available",1);}
                         this.photo_view.exif = decoded.exif;
-                        this.photo_view.frames = stream.as_ref().map_or(decoded.frames.len(), |s| s.count);
+                        this.photo_view.frames = stream.as_ref().map_or(decoded_count, |s| s.count);
                         this.photo_view.animation_stream = stream;
                         this.photo_view.frame_pages = path.extension().and_then(|x| x.to_str())
                             .is_some_and(|x| x.eq_ignore_ascii_case("tif") || x.eq_ignore_ascii_case("tiff") || x.eq_ignore_ascii_case("ico"));
                         this.photo_view.frames_paused = this.photo_view.frame_pages;
                         this.photo_view.original_page_sizes = page_sizes;
-                        if decoded.frames.len() > 1 {
-                            this.photo_view.frame_previews = decoded.frames;
+                        if let Some(frames) = buffered_frames {
+                            this.photo_view.frame_previews = frames;
                         }
                         diag::count("image.opens_ready", 1);
                         *photo = Photo::Ready(image);
@@ -1204,9 +1228,9 @@ impl MediaApp {
             self.seek_animation(index, cx);
             return;
         }
-        let Some((pixels, _)) = self.photo_view.frame_previews.get(index) else { return; };
+        let Some((Some(next), _)) = self.photo_view.frame_previews.get(index) else { return; };
         let span = rf_core::diagnostics::Span::new("image.animation_wrap_cpu");
-        let Some(next) = crate::image_cache::to_render_image(pixels) else { return; };
+        let next = next.clone();
         drop(span);
         self.present_photo_frame(index, next, cx);
     }
