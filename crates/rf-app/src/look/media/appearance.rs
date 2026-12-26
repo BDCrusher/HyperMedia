@@ -486,8 +486,16 @@ impl Appearance {
             self.dark_frame = Some((dark, os_appearance));
         }
         let mut palette = Palette::for_window(window);
-        if material == Opaque && !black && !mode::official_addon() {
-            palette = palette.matte();
+        if material == Opaque && !black {
+            if mode::official_addon() {
+                // The host sends translucent washes, even for Solid. With no
+                // compositor material behind them the renderer clears white;
+                // provide the host's own RGB as the opaque base, then leave all
+                // child washes (content, sidebar, etc.) unchanged.
+                palette.window_bg.a = 1.0;
+            } else {
+                palette = palette.matte();
+            }
         }
         palette
     }

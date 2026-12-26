@@ -11,7 +11,7 @@
   </tr>
 </table>
 
-<p align="center"><sub>Measured on the latest local development build, Windows 11. <a href="docs/benchmarks.md">Workloads, measurements and limitations</a>.</sub></p>
+<p align="center"><sub>Measured on a local development build, Windows 11. <a href="docs/benchmarks.md">Workloads, measurements and limitations</a>.</sub></p>
 
 <p align="center">
   <a href="https://github.com/BDCrusher/HyperMedia/actions"><img alt="Windows x64 and ARM64" src="https://img.shields.io/badge/Windows-x64_%7C_ARM64-3d3d44?labelColor=232326"></a>
@@ -144,7 +144,7 @@ docs/           Benchmark notes and showcase assets
 
 | Platform | Status |
 |---|---|
-| Windows 11 · x64 | Local playback, speed test and setup verification passed; tagged CI running |
+| Windows 11 · x64 | Local playback, speed test, setup and appearance verification passed; tagged CI running |
 | Windows 11 · ARM64 | Previous revision passed native CI; tagged CI running, real-device GPU testing remains |
 | Windows 10 | Compatibility not fully verified |
 | Public downloads | Pending |
