@@ -204,27 +204,34 @@ impl Palette {
         let hwnd = crate::look::window::hwnd_of(window);
         // one place decides the look of the controls: every control asks the palette
         p.liquid = crate::glass::liquid(hwnd);
-        if crate::glass::shown(hwnd) {
-            // Over the glass the two washes are the veil: Mica is already a quiet, nearly opaque tone, the glass is the live screen.
-            // At the strength made for Mica they hid two thirds of it in the dark theme (too black), so the default is half
-            // of that; the HyperGlass "surface wash" setting moves it either way.
-            (p.window_bg.a, p.content_bg.a) = glass_washes(p.dark, crate::settings::hg_surface());
+        let glass_shown = crate::glass::shown(hwnd);
+        if glass_shown {
             if explorer_look {
                 p.titlebar_bg.a = 0.0;
                 p.sidebar_bg.a = 0.0;
                 p.address_bg = Hsla { a: glass_bar_wash(crate::settings::hg_surface()), ..p.card_bg };
                 p.toolbar_bg = Hsla { a: glass_bar_wash(crate::settings::hg_surface()), ..p.card_bg };
             }
-            p.bar_bg = Hsla { a: glass_bar_wash(crate::settings::hg_surface()), ..p.card_bg };
         }
-        // The gallery sends its already-resolved colors, including alpha
-        // over HyperGlass. Do not apply a second material wash to them.
+        // The host's resolved colors provide the RGB of the surfaces; its
+        // exported window/content alpha is the base palette, not the live
+        // Surface Wash. Apply the veil only when actual HyperGlass is shown.
         crate::themes::apply_addon(&mut p);
+        if glass_shown {
+            p.apply_glass_surface_wash(crate::settings::hg_surface());
+        }
         p
     }
 }
 
 impl Palette {
+    /// HyperGlass's surface veil is applied after resolving theme/host colors.
+    /// Preserve the resolved RGB, while the user's setting controls opacity.
+    fn apply_glass_surface_wash(&mut self, surface: u8) {
+        (self.window_bg.a, self.content_bg.a) = glass_washes(self.dark, surface);
+        self.bar_bg = Hsla { a: glass_bar_wash(surface), ..self.card_bg };
+    }
+
     /// The palette of a window that is MATTE whatever material the user chose: its own plain colour as the window's surface, the
     /// one the "Solid" material has. For the Open / Save window: it opens over another program's window, and a see-through material showed that program
     /// and the desktop through the file list.
@@ -480,6 +487,27 @@ mod tests {
         assert!((glass_bar_wash(100) - 0.70).abs() < 1e-6);
         assert_eq!(glass_bar_wash(200), glass_bar_wash(100));
         assert!((0..=100u8).all(|v| glass_bar_wash(v) >= 0.40), "readable at every setting");
+    }
+
+    #[test]
+    fn glass_surface_wash_preserves_resolved_rgb_and_changes_alpha() {
+        for mut palette in [Palette::dark(), Palette::light()] {
+            let original = palette;
+            for surface in [0, 50, 100] {
+                palette.apply_glass_surface_wash(surface);
+                let (w, c) = glass_washes(palette.dark, surface);
+                assert_eq!((palette.window_bg.a, palette.content_bg.a), (w, c));
+                assert_eq!((palette.window_bg.h, palette.window_bg.s, palette.window_bg.l),
+                    (original.window_bg.h, original.window_bg.s, original.window_bg.l));
+                assert_eq!((palette.content_bg.h, palette.content_bg.s, palette.content_bg.l),
+                    (original.content_bg.h, original.content_bg.s, original.content_bg.l));
+                assert_eq!(palette.bar_bg.a, glass_bar_wash(surface));
+                assert_eq!((palette.bar_bg.h, palette.bar_bg.s, palette.bar_bg.l),
+                    (original.card_bg.h, original.card_bg.s, original.card_bg.l));
+                assert_eq!(palette.card_bg.a, original.card_bg.a);
+                assert_eq!(palette.sidebar_bg.a, original.sidebar_bg.a);
+            }
+        }
     }
 
     #[test]
