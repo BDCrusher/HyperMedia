@@ -30,8 +30,6 @@
 
 <img src="docs/assets/current-speed-test.svg" alt="HyperMedia, VLC, Screenbox and Windows Media Player video startup and RAM; HyperMedia, Windows Photos and ImageGlass photo startup and RAM" width="100%">
 
-<sub>December 26, 2026 • Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM, Windows 11. Median of three verified launches per app. Synthetic 1080p60 HEVC Main 10 video and 1920×1080 PNG photo. Latest local Rust 1.101.0 development candidate. Lower is better; results vary by system, media and decoder.</sub>
-
 HyperMedia's Advanced → Speed test opens installed players and photo viewers with identical synthetic media and produces a shareable report.
 
 <details>
@@ -70,7 +68,7 @@ The same local build played 4K60 HEVC with a median 133 MiB resident RAM. Common
 - **Video.** Play a wide range of video formats, with hardware acceleration where supported, playback controls and subtitle support.
 - **Images.** View and browse a broad range of image formats, including animated media, with familiar photo-viewing tools.
 - **Conversion.** Convert supported audio, video and image formats locally, with optional components for additional capabilities.
-- **Appearance.** Choose a light, dark or OLED look and customize the window backdrop.
+- **Appearance.** Customize your theme, accent, typography and window material, including HyperGlass on supported hardware.
 - **Speed test.** Compare real startup times and memory usage against installed video players and photo viewers, then save or copy a local results card.
 - **Navigation.** Search your media, use keyboard shortcuts, and move between your library and player without restarting the app.
 
