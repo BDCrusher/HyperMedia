@@ -1,22 +1,20 @@
-<div align="center">
-  <img src="docs/assets/cover-readable.png" alt="HyperMedia, a native Windows media player, showing its photo library" width="100%" />
-  <h1>HyperMedia</h1>
-  <p><b>A lightweight media player for Windows.</b><br>
+<img src="docs/assets/cover-readable.png" alt="HyperMedia, a native Windows media player, showing its photo library" width="100%" />
+
+<p align="center"><b>A lightweight media player for Windows.</b><br>
   Music, videos and photos in a single native app, built in Rust.</p>
-</div>
 
 <table align="center">
   <tr>
-    <td align="center" width="33%"><h3>114 MiB</h3>RAM during 1080p60 playback<br><sub>Windows Media Player: 251 MiB</sub></td>
-    <td align="center" width="33%"><h3>0.31 s</h3>to first visible video frame<br><sub>Windows Media Player: 1.38 s</sub></td>
+    <td align="center" width="33%"><h3>118 MiB</h3>RAM shortly after opening 1080p60 video<br><sub>Windows Media Player: 213 MiB</sub></td>
+    <td align="center" width="33%"><h3>0.29 s</h3>to first visible video frame<br><sub>Windows Media Player: 1.42 s</sub></td>
     <td align="center" width="33%"><h3>25 MiB</h3>private RAM while idle<br><sub>Empty library, no media playing</sub></td>
   </tr>
 </table>
 
-<p align="center"><sub>Measured on local development builds, Windows 11. <a href="docs/benchmarks.md">Workloads, measurements and limitations</a>.</sub></p>
+<p align="center"><sub>Measured on the latest local development build, Windows 11. <a href="docs/benchmarks.md">Workloads, measurements and limitations</a>.</sub></p>
 
 <p align="center">
-  <a href="https://github.com/BDCrusher/HyperMedia/actions/runs/51514956819"><img alt="Native x64 and ARM64 functional tests passed" src="https://img.shields.io/badge/Windows-x64_%7C_ARM64-3d3d44?labelColor=232326"></a>
+  <a href="https://github.com/BDCrusher/HyperMedia/actions"><img alt="Windows x64 and ARM64" src="https://img.shields.io/badge/Windows-x64_%7C_ARM64-3d3d44?labelColor=232326"></a>
   <img alt="Written in Rust" src="https://img.shields.io/badge/Rust-native-ff7b38?labelColor=232326&logo=rust">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3d3d44?labelColor=232326"></a>
   <a href="https://github.com/BDCrusher/HyperMedia/actions"><img alt="Build and test workflow" src="https://img.shields.io/badge/build%20%26%20test-GitHub%20Actions-3d3d44?labelColor=232326&logo=githubactions"></a>
@@ -28,58 +26,43 @@
   <br><sub>Public release packages are not available yet.</sub>
 </p>
 
-<table>
-  <tr>
-    <td width="33%" valign="top"><b>One app for your library</b><br>Bring songs, albums, playlists, photos and videos together. Find and open media without leaving the player.</td>
-    <td width="33%" valign="top"><b>A small footprint</b><br>Load media on demand, use native decoders and hardware-accelerated video where supported. Optional components stay separate.</td>
-    <td width="33%" valign="top"><b>Made for Windows</b><br>A native UI, keyboard controls, adjustable appearance, and local playback. No browser-based interface required.</td>
-  </tr>
-</table>
+## How fast
 
-## A closer look
+<img src="docs/assets/current-speed-test.svg" alt="HyperMedia, VLC, Screenbox and Windows Media Player video startup and RAM; HyperMedia, Windows Photos and ImageGlass photo startup and RAM" width="100%">
 
-<p align="center"><img src="docs/assets/gallery-readable.png" alt="HyperMedia photo library displaying a demonstration gallery of landscapes and space photography" width="100%"></p>
+<sub>December 26, 2026 • Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM, Windows 11. Median of three verified launches per app. Synthetic 1080p60 HEVC Main 10 video and 1920×1080 PNG photo. Latest local Rust 1.101.0 development candidate. Lower is better; results vary by system, media and decoder.</sub>
 
-<sub>Image library</sub>
-
-<p align="center"><img src="docs/assets/photo-viewer-readable.png" alt="HyperMedia photo viewer with native zoom and rotation controls" width="100%"></p>
-
-<sub>Photo viewer. <a href="docs/assets/credits.md">Media credits</a>.</sub>
-
-## Playback performance
-
-<img alt="RAM used by four players during 1080p60 video playback" src="docs/assets/ram-comparison-readable.png" width="100%">
-
-<img alt="Time to first visible video frame" src="docs/assets/startup-comparison-measured.png" width="100%">
-
-<sub>1080p60 HEVC Main 10, Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB RAM. RAM: three valid runs per player (Media Player: two). Video loading: five or six valid runs per player. Local stable development executable, December 24, 2026. Results vary with the file, system, window size and decoder. This is a limited playback comparison, not an overall performance ranking.</sub>
+HyperMedia's Advanced → Speed test opens installed players and photo viewers with identical synthetic media and produces a shareable report.
 
 <details>
-<summary><b>How the tests were measured</b></summary>
+<summary><b>How the test was measured</b></summary>
 
-- Real playback of the same local test video, with motion or playback progress verified.
-- Isolated, serial runs, with matched hardware and similar window dimensions.
-- RAM is the mean resident working set. First visible frame time is the median of all five or six successful runs per player, rounded. Motion was verified after the first colored frame; two unverified attempts are listed in the raw data.
-- Idle memory is private working-set RAM from an empty-library test on an earlier local stable build.
-- See the [benchmark notes](docs/benchmarks.md) for exact build identities, other measurements, and limitations.
+- Real media windows, serial rotated launches; three verified readings for every application.
+- Startup is elapsed launch time to a verified visible picture, not isolated decoder time. RAM is resident process memory shortly after picture verification, not long-term playback peak.
+- All 21 trials passed. No new data was mixed with earlier comparisons.
+- See [detailed benchmarks](docs/benchmarks.md) for exact test files, build identity, raw measurements and separate steady-state playback, audio and gallery tests.
 
 </details>
 
-### More media examples
 
-**1080p PNG photo** (three real launches per app, Dec 24)
+<details>
+<summary><b>Audio playback, JPEG and other media tests</b></summary>
 
-| Viewer | Open time | RAM |
-|---|---:|---:|
-| **HyperMedia** | **343 ms** | **100 MiB** |
-| Windows Photos | 600 ms | 177 MiB |
-| ImageGlass | 663 ms | 155 MiB |
+### Audio playback (current matched test)
 
-**200 JPEG photos:** HyperMedia used 88 MiB browsing the gallery; XnView MP used 117 MiB. XnView used less RAM opening a single 2000×1366 JPEG (75 vs 99 MiB). These results are from separate Dec 24 tests on earlier development builds.
+| 48 kHz stereo audio | HyperMedia | VLC | Screenbox | Windows Media Player |
+| --- | ---: | ---: | ---: | ---: |
+| MP3 | 94.2 MiB | 49.7 MiB | 170.6 MiB | 154.7 MiB |
+| FLAC | 93.7 MiB | 49.8 MiB | 170.3 MiB | 152.1 MiB |
+| Opus | 97.8 MiB | 49.4 MiB | 170.2 MiB | 154.0 MiB |
 
-**Latest local build (Dec 25, Rust 1.101.0):** 4K60 HEVC playback used 133 MiB, 48 kHz Opus audio 102 MiB, and animated GIF 90 MiB. Common image thumbnails had a 42 ms median decode time across five gallery trials. These are HyperMedia-only results; matched competitor retesting is pending.
+The same December 26 candidate, playing actual synthetic audio. Median resident RAM over two verified four-second playback samples per app and format. VLC remains lighter for these audio-only examples. [Full data](docs/benchmarks.md).
 
-[See measured runs, audio comparisons, build identities and test conditions](docs/benchmarks.md).
+On a separate stock 2000×1366 JPEG, the dedicated XnView MP viewer opened it in 257 ms and used 73 MiB RAM; HyperMedia measured 343 ms and 100 MiB. The median includes all three successful launches per app, including an 850 ms first run for XnView. See the [detailed measurements](docs/benchmarks.md).
+
+The same local build played 4K60 HEVC with a median 133 MiB resident RAM. Common image thumbnails had a median decode time of 42 ms across five gallery trials. These are HyperMedia-only measurements; see the full notes for format and device limitations.
+
+</details>
 
 ## What it does
 
@@ -90,6 +73,28 @@
 - **Appearance.** Choose a light, dark or OLED look and customize the window backdrop.
 - **Speed test.** Compare real startup times and memory usage against installed video players and photo viewers, then save or copy a local results card.
 - **Navigation.** Search your media, use keyboard shortcuts, and move between your library and player without restarting the app.
+
+<img alt="HyperMedia photo library with sample landscapes and space photography" src="docs/assets/gallery-readable.png" width="100%">
+
+_The library, with a clear thumbnail grid and quick navigation between media types._
+
+<img alt="HyperMedia photo viewer with zoom and rotation controls" src="docs/assets/photo-viewer-readable.png" width="100%">
+
+_The viewer, with a clean media canvas and direct controls. [Media credits](docs/assets/credits.md)._
+
+## Install
+
+See the [releases page](https://github.com/BDCrusher/HyperMedia/releases). The tagged x64 installer and architecture-specific portable ZIPs are being tested. They will be available after the checks pass. Normal standalone setup does not require administrator privileges.
+
+## Build from source
+
+Install Rust 1.101.0 and the Visual Studio C++ Build Tools on Windows.
+
+```powershell
+cargo build --locked --release -p rf-app --bin directlook
+```
+
+The native Windows build and verification steps are maintained in [GitHub Actions](https://github.com/BDCrusher/HyperMedia/actions).
 
 ## Keyboard actions
 
@@ -129,6 +134,7 @@ crates/
   rf-jxl/       Thumbnail encoding
   rustdecoder/  Media metadata and format support
 vendor/         Pinned dependencies and renderer patches
+installer/      Standalone setup source
 scripts/        Windows build and verification
 docs/           Benchmark notes and showcase assets
 .github/        CI workflows
@@ -136,28 +142,18 @@ docs/           Benchmark notes and showcase assets
 
 </details>
 
-## Project status
+## Status
 
 | Platform | Status |
 |---|---|
-| Windows 11 · x64 | Current source tested locally; native CI rerun pending |
-| Windows 11 · ARM64 | Previous revision passed native CI; current revision pending, real-device GPU testing remains |
+| Windows 11 · x64 | Local playback, speed test and setup verification passed; tagged CI running |
+| Windows 11 · ARM64 | Previous revision passed native CI; tagged CI running, real-device GPU testing remains |
 | Windows 10 | Compatibility not fully verified |
 | Public downloads | Pending |
 
 See the [native build history](https://github.com/BDCrusher/HyperMedia/actions). Automated checks are not a substitute for real-device or format-specific testing.
 
-## Build from source
-
-Install Rust 1.101.0 and the Visual Studio C++ Build Tools on Windows.
-
-```powershell
-cargo build --locked --release -p rf-app --bin directlook
-```
-
-The native Windows build and verification steps are maintained in [GitHub Actions](https://github.com/BDCrusher/HyperMedia/actions).
-
-## Credits
+## Thanks
 
 Built on the MIT-licensed [RustyFiles](https://github.com/gelenmedya/rustyfiles) project by Özer Güzel and contributors. Third-party libraries retain their respective licenses and notices.
 

@@ -130,3 +130,49 @@ An older local HyperMedia development binary (`4DFDDED3DDFCA3F38A89C423E64C9A1A5
 | Opus | 104.61 | 50.51 |
 
 Fixture SHA-256 WAV `F1CD97673C4B670B5BB18E9DA2BC3329C0211E2E8900D3E005D372203C038513`; MP3 `5E528F0D66FE2D775D92D71361194DFA7B8F5F5AB2460A907260E84CCF3568A1`; Opus `5F8CD6A937D447232203A6A15214A6B1AE8AE1753D055A456E51AF180183E841`. [All trials, including minimized controls](audio-playback-2026-12-22.csv). Older binary with different defaults, not a direct comparison against current candidate6. Do not use this as a current CPU, startup, or resource ranking.
+
+
+## December 26, 2026 — latest candidate against installed apps
+
+This matched comparison uses the validated local Rust 1.101.0 x64 executable (87,368,192 bytes), SHA-256 `106C89150042BE49FF9C51E3A11AD362EBE89821CBA3C3469E6597BD7C6A6B90`. Windows 11 Home (26300), Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB installed RAM. Earlier benchmark sections are retained as separate dated development measurements; do not combine their readings with this run.
+
+The actual Settings → Advanced → Speed test ran from a clean isolated profile. Identical synthetic media, real app windows, rotated serial order, three attempts per app. All 21 attempts verified. Startup includes app launch/file activation and the first visible verified media picture (not isolated decoder performance); RAM is the median sampled main-process resident working set shortly after proof. Windows caches were not flushed, and shared background services are not attributed to each app. Synthetic silent six-second 1920×1080 60fps HEVC Main 10 fixture SHA-256 `7CE8721C951429F0296E3E1D5D18153F317452272A7965A0DE55F3D90E987D25`; photo is a generated 1920×1080 PNG color grid, not personal media.
+
+| Media | Application | First picture (ms) | Resident RAM (MiB) |
+| --- | --- | ---: | ---: |
+| 1080p60 HEVC | HyperMedia | **289.0** | **118.3** |
+| | VLC | 526.0 | 168.2 |
+| | Screenbox | 877.8 | 237.7 |
+| | Windows Media Player | 1416.4 | 213.2 |
+| 1920×1080 PNG | HyperMedia | **259.8** | **99.2** |
+| | Windows Photos | 612.2 | 177.1 |
+| | ImageGlass | 679.2 | 156.5 |
+
+Medians of all three successful trials per application. [Raw results (all 21)](speed-test-2026-12-26.csv). These are local candidate measurements; native CI uses a different environment. This compares startup and early resident memory, not every resource, format, driver, or playback duration. General audio/video performance claims are not implied.
+
+
+### Current audio playback: MP3, FLAC and Opus
+
+Same December 26 candidate6 executable (`106C89150042BE49FF9C51E3A11AD362EBE89821CBA3C3469E6597BD7C6A6B90`) and PC, versus VLC 3.0.24 (`63D0D02DF6E466D642B824DC66BE6B5A134BF98B26747FFAC8EC0D879DC180D7`), Screenbox 0.25.1.0 and Windows Media Player 11.2610.16.0. Actual visible full-player playback, fresh serial launches, two rotated trials per app and file, each a four-second sample after the advancing audio clock became visible. HyperMedia and VLC isolated test profiles (no personal library loaded); Store apps used their installed configurations. Audio clock advanced between 3.92 and 4.25 seconds in all 24 trials. Main process resident RAM only; window sizes requested 1247×721 and actual client sizes recorded, not identical. No audio startup-speed claim because UI/clock proof mechanisms differ.
+
+Identical synthetic 25-second 48kHz stereo quiet tone fixtures were generated with FFmpeg `aevalsrc=0.0002*sin(2*PI*327*t)|0.0002*sin(2*PI*419*t):s=48000:d=25`, encoded respectively with libmp3lame, FLAC and libopus. SHA-256: MP3 `E0A98F7F707A0327A432E2707182E3265A5F25B9D18C6BC889D8056E381D876F`; FLAC `2B5E4FA46CAB69D3F08667272FFC7DD5FCD47A69834D5F193D45D88711FED0E0`; Opus `D8C43ECD23D1DD070E6960637ECA554EAB0E1054CA8D0CEA79482170359BD7CE`.
+
+| Audio | HyperMedia RAM (MiB) | VLC RAM (MiB) | Screenbox RAM (MiB) | Windows Media Player RAM (MiB) |
+| --- | ---: | ---: | ---: | ---: |
+| MP3 | 94.24 | **49.69** | 170.56 | 154.74 |
+| FLAC | 93.74 | **49.84** | 170.27 | 152.06 |
+| Opus | 97.81 | **49.40** | 170.18 | 154.02 |
+
+Median of two valid runs (24/24 valid). [Raw measurements, including clock proof and client size](audio-playback-2026-12-26.csv). RAM is sampled working set, including shared resident pages. VLC used the least resident RAM in all three audio examples; HyperMedia used less than Screenbox and Windows Media Player. Do not extrapolate to long media, CPU utilization, other audio formats or all systems.
+
+
+### Single JPEG: dedicated photo viewer comparison
+
+A separate matched December 26 test with the same current HyperMedia candidate6 versus XnView MP 1.12.4 portable x64. Identical public stock 2000×1366 JPEG (Cathedral Group.jpg, SHA-256 `A7BA90EE93EC64E08A82A144C1DD3479B8FC6AFB9AF9C5BA735764C866696574`), same exact 1200×720 client, clean isolated standalone settings, new processes in rotated serial order. After the first verified image, one-second settle and four-second memory sample, then verified the image still matches. Three successful trials per app.
+
+| Viewer | First visible image (ms) | Total resident RAM (MiB) | Private working set (MiB) |
+| --- | ---: | ---: | ---: |
+| HyperMedia | 342.9 | 100.1 | 45.2 |
+| XnView MP | **257.4** | **72.6** | **22.6** |
+
+[All six verified trials](xnview-jpeg-2026-12-26.csv). XnView's first run took 849.5 ms, followed by 257.4 and 254.0 ms; HyperMedia took 407.0, 342.9 and 338.9 ms. Cold filesystem caches were not forced, so the first-run variation is retained. XnView MP was faster by the median and used less RAM in this single-JPEG workload. This does not retest the 200-image gallery from December 24.

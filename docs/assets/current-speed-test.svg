@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="790" viewBox="0 0 1080 790" role="img" aria-label="HyperMedia speed test against other media apps, December 26 2026">
+<rect fill="#0d0d10" width="1080" height="790" rx="24"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#f2f2f5">
+<text x="36" y="60" font-size="30" font-weight="700">Media startup and memory</text>
+<text x="36" y="93" font-size="19" fill="#b4b4bc">December 26, 2026 • Ryzen 7 7800X3D · RTX 4070 SUPER · Windows 11</text>
+<rect x="30" y="120" width="1020" height="344" rx="18" fill="#19191d" stroke="#38383e"/>
+<text x="51" y="156" font-size="24" font-weight="600">1080p60 HEVC Main 10 video</text>
+<text x="51" y="192" font-size="18" fill="#bcbcc3">Player</text>
+<text x="337" y="192" font-size="18" fill="#bcbcc3">First visible frame/image</text>
+<text x="730" y="192" font-size="18" fill="#bcbcc3">Resident RAM</text>
+<text x="51" y="246" font-size="20" fill="#ffad7d" font-weight="600">HyperMedia</text>
+<rect x="337" y="226" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="226" height="24" width="61.2" rx="12" fill="#ff873e"/>
+<text x="709" y="245" font-size="18" text-anchor="end" fill="#e5e5eb">289 ms</text>
+<rect x="730" y="226" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="226" height="24" width="104.5" rx="12" fill="#ff873e"/>
+<text x="1031" y="245" font-size="18" text-anchor="end" fill="#e5e5eb">118 MiB</text>
+<text x="51" y="305" font-size="20" fill="#e5e5eb" font-weight="400">VLC</text>
+<rect x="337" y="285" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="285" height="24" width="111.4" rx="12" fill="#85858d"/>
+<text x="709" y="304" font-size="18" text-anchor="end" fill="#e5e5eb">526 ms</text>
+<rect x="730" y="285" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="285" height="24" width="148.6" rx="12" fill="#85858d"/>
+<text x="1031" y="304" font-size="18" text-anchor="end" fill="#e5e5eb">168 MiB</text>
+<text x="51" y="364" font-size="20" fill="#e5e5eb" font-weight="400">Screenbox</text>
+<rect x="337" y="344" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="344" height="24" width="185.9" rx="12" fill="#85858d"/>
+<text x="709" y="363" font-size="18" text-anchor="end" fill="#e5e5eb">878 ms</text>
+<rect x="730" y="344" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="344" height="24" width="210.0" rx="12" fill="#85858d"/>
+<text x="1031" y="363" font-size="18" text-anchor="end" fill="#e5e5eb">238 MiB</text>
+<text x="51" y="423" font-size="20" fill="#e5e5eb" font-weight="400">Windows Media Player</text>
+<rect x="337" y="403" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="403" height="24" width="300.0" rx="12" fill="#85858d"/>
+<text x="709" y="422" font-size="18" text-anchor="end" fill="#e5e5eb">1416 ms</text>
+<rect x="730" y="403" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="403" height="24" width="188.3" rx="12" fill="#85858d"/>
+<text x="1031" y="422" font-size="18" text-anchor="end" fill="#e5e5eb">213 MiB</text>
+<rect x="30" y="482" width="1020" height="260" rx="18" fill="#19191d" stroke="#38383e"/>
+<text x="51" y="518" font-size="24" font-weight="600">1920×1080 PNG photo</text>
+<text x="51" y="554" font-size="18" fill="#bcbcc3">Player</text>
+<text x="337" y="554" font-size="18" fill="#bcbcc3">First visible frame/image</text>
+<text x="730" y="554" font-size="18" fill="#bcbcc3">Resident RAM</text>
+<text x="51" y="608" font-size="20" fill="#ffad7d" font-weight="600">HyperMedia</text>
+<rect x="337" y="588" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="588" height="24" width="114.8" rx="12" fill="#ff873e"/>
+<text x="709" y="607" font-size="18" text-anchor="end" fill="#e5e5eb">260 ms</text>
+<rect x="730" y="588" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="588" height="24" width="117.6" rx="12" fill="#ff873e"/>
+<text x="1031" y="607" font-size="18" text-anchor="end" fill="#e5e5eb">99 MiB</text>
+<text x="51" y="667" font-size="20" fill="#e5e5eb" font-weight="400">Windows Photos</text>
+<rect x="337" y="647" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="647" height="24" width="270.4" rx="12" fill="#85858d"/>
+<text x="709" y="666" font-size="18" text-anchor="end" fill="#e5e5eb">612 ms</text>
+<rect x="730" y="647" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="647" height="24" width="210.0" rx="12" fill="#85858d"/>
+<text x="1031" y="666" font-size="18" text-anchor="end" fill="#e5e5eb">177 MiB</text>
+<text x="51" y="726" font-size="20" fill="#e5e5eb" font-weight="400">ImageGlass</text>
+<rect x="337" y="706" height="24" width="300" rx="12" fill="#34343a"/><rect x="337" y="706" height="24" width="300.0" rx="12" fill="#85858d"/>
+<text x="709" y="725" font-size="18" text-anchor="end" fill="#e5e5eb">679 ms</text>
+<rect x="730" y="706" height="24" width="210" rx="12" fill="#34343a"/><rect x="730" y="706" height="24" width="185.5" rx="12" fill="#85858d"/>
+<text x="1031" y="725" font-size="18" text-anchor="end" fill="#e5e5eb">156 MiB</text>
+<text x="36" y="772" font-size="17" fill="#c3c3ca">Medians of 3 valid runs per app; lower is better. Synthetic media, local development build.</text>
+</g></svg>
