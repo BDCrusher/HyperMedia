@@ -135,6 +135,27 @@ else{throw 'Rust library copyright notices unavailable'}
 # run in isolated profiles and use diagnostics generated only after a GUI opens.
 & (Join-Path $PSScriptRoot 'ci-windows-smoke.ps1') -Package $pkg -Evidence $evidence -Fixture (Join-Path $root 'crates/rf-player/tests/data/h264.mp4')
 if(!$?){throw 'Application smoke failed'}
+# The x64 setup is generated from the same tested executable and notices, in
+# the same tagged CI job. It is standalone only; the add-on ZIP stays separate.
+$setupSha=$null;$setupBytes=$null
+if($Architecture -eq 'x64'){
+ $setupInput=Join-Path $root 'ci-installer-input'
+ New-Item -ItemType Directory -Path $setupInput -Force|Out-Null
+ Copy-Item -LiteralPath $exe -Destination (Join-Path $setupInput 'directlook.exe')
+ Copy-Item -LiteralPath $licenseDir -Destination $setupInput -Recurse
+ Copy-Item -LiteralPath (Join-Path $root 'installer/Source/DirectLook Windows Integration.ps1') -Destination $setupInput
+ $exeHash=(Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant()
+ [ordered]@{build="HyperMedia-$version";sha256=$exeHash;source_commit=$commit;source_repository='https://github.com/BDCrusher/HyperMedia';architecture=$Architecture}|ConvertTo-Json|Set-Content (Join-Path $setupInput 'build.json')
+ & (Join-Path $root 'installer/Source/Build-HyperMediaSetup.ps1') -Latest $setupInput
+ $qa=Get-Content -LiteralPath (Join-Path $root 'installer/Evidence/Setup verification.json') -Raw|ConvertFrom-Json
+ if($qa.extracted_sha256 -ne $exeHash -or !$qa.verified -or !$qa.ui_controls -or $qa.live_installation){throw 'Setup QA mismatch'}
+ $setup=Join-Path $dist "hypermedia-$version-x64-setup.exe"
+ Copy-Item -LiteralPath $qa.setup -Destination $setup
+ $setupSha=(Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant();$setupBytes=(Get-Item -LiteralPath $setup).Length
+ if($setupSha -ne $qa.setup_sha256.ToLowerInvariant()){throw 'Installer checksum mismatch'}
+ "$setupSha  $([IO.Path]::GetFileName($setup))"|Set-Content "$setup.sha256" -Encoding ascii
+ Copy-Item -LiteralPath (Join-Path $root 'installer/Evidence/Setup verification.json') -Destination (Join-Path $evidence 'setup-qa.json')
+}
 $zip=Join-Path $dist "hypermedia-$version-$Architecture.zip"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($pkg,$zip,[IO.Compression.CompressionLevel]::Optimal,$false)
@@ -148,7 +169,7 @@ $sha=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
  architecture=$Architecture;target=$Target;version=$version;commit=$commit;rust='1.101.0'
  verification='native-ci-functional-pass';zipSha256=$sha;zipBytes=(Get-Item -LiteralPath $zip).Length
  exeSha256=(Get-FileHash -LiteralPath $exe).Hash.ToLowerInvariant();lyricsSha256=$packSha;lyricsBytes=$packSize
- scope='Native tests and VM GUI smoke; no real GPU or efficiency certification';optionalCodecs='External optional codec/model coverage not validated'
+ setupSha256=$setupSha;setupBytes=$setupBytes;scope='Native tests and VM GUI smoke; no real GPU or efficiency certification';optionalCodecs='External optional codec/model coverage not validated'
 }|ConvertTo-Json|Set-Content (Join-Path $dist "hypermedia-$version-$Architecture.json")
 "Native $Architecture compile, tests, application smoke and ZIP PASS: $sha"
 

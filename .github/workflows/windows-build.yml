@@ -57,7 +57,7 @@ jobs:
 
   tag-release:
     name: Attach CI-built ZIPs to version tag
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.HYPERMEDIA_RELEASE_ENABLED == 'true'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.HYPERMEDIA_RELEASE_ENABLED == github.ref_name
     needs: build-test
     permissions:
       contents: write
@@ -88,11 +88,18 @@ jobs:
             $digest=(Get-FileHash -LiteralPath $zip).Hash.ToLowerInvariant()
             if($m.architecture -ne $arch -or $m.version -ne $version -or $m.commit -ne $env:GITHUB_SHA -or $m.zipSha256 -ne $digest -or $m.zipBytes -ne (Get-Item -LiteralPath $zip).Length -or $m.verification -ne 'native-ci-functional-pass' -or (Get-Content -LiteralPath $sum -Raw).Trim() -ne "$digest  $name"){throw "Release manifest mismatch: $arch"}
             $files+=@($zip,$sum,$manifest)
+            if($arch -eq 'x64'){
+              $setup=Join-Path $dir "hypermedia-$version-x64-setup.exe"
+              $setupSum="$setup.sha256"
+              $sd=(Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
+              if($m.setupSha256 -ne $sd -or $m.setupBytes -ne (Get-Item -LiteralPath $setup).Length -or (Get-Content -LiteralPath $setupSum -Raw).Trim() -ne "$sd  $([IO.Path]::GetFileName($setup))"){throw 'Setup manifest mismatch'}
+              $files+=@($setup,$setupSum)
+            }
           }
           # No clobber: a version tag's assets must be immutable.
           gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
           if($LASTEXITCODE -eq 0){throw "Release already exists: $tag; refusing to replace versioned bytes"}
-          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --latest=false --title "HyperMedia $tag (test release)" --notes "Built and functionally tested on native Windows x64 and ARM64 runners. ZIPs contain hypermedia.exe and matching optional components, with SHA-256 manifests. This is a test release: real GPU, hardware codec acceleration, broad format/driver compatibility and resource efficiency are not certified by hosted VM tests. Optional external codec/model availability differs by architecture."
+          gh release create $tag @files --repo $env:GITHUB_REPOSITORY --verify-tag --prerelease --latest=false --title "HyperMedia $tag (test release)" --notes "Built and functionally tested on native Windows x64 and ARM64 runners. ZIPs contain hypermedia.exe and matching optional components, with SHA-256 manifests. The x64 standalone Setup is built from the same tested executable and verified in CI; ARM64 is available as a native portable ZIP. This is a test release: real GPU, hardware codec acceleration, broad format/driver compatibility and resource efficiency are not certified by hosted VM tests. Optional external codec/model availability differs by architecture."
           if($LASTEXITCODE -ne 0){throw 'GitHub release creation failed'}
 
 

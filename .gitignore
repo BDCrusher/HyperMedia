@@ -19,3 +19,4 @@ target-ci/
 ci-evidence/
 ci-dist/
 ci-package/
+ci-installer-input/

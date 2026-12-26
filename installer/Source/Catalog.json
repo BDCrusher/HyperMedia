@@ -1,0 +1,198 @@
+{
+  "addons": [
+    {
+      "id": "hyperdownload",
+      "name": "HyperDownload",
+      "version": "0.2.1",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "source": "https://github.com/gelenmedya/hyperdownload",
+      "files": {
+        "x64": {
+          "url": "https://github.com/gelenmedya/hyperdownload/releases/download/v0.2.1/hyperdownload-0.2.1-x64.zip",
+          "sha256": "0779ffed9e0d0930eabe5405fd5c88f9eb9806bed1a697372a1c05aac85bb412",
+          "size": 7046214
+        },
+        "arm64": {
+          "url": "https://github.com/gelenmedya/hyperdownload/releases/download/v0.2.1/hyperdownload-0.2.1-arm64.zip",
+          "sha256": "e05199f63ede378f740eeda253b02c2c891d0b35c4d68aa6f8176abefe48264c",
+          "size": 6808769
+        },
+        "macos-arm64": {
+          "url": "https://github.com/gelenmedya/hyperdownload/releases/download/v0.2.0/hyperdownload-0.2.0-macos-arm64.zip",
+          "sha256": "1f294c7af97d1549c9b2a2cb567b914978f800c37543e4ae3c39f3c2161f238e",
+          "size": 6429402
+        },
+        "macos-x64": {
+          "url": "https://github.com/gelenmedya/hyperdownload/releases/download/v0.2.0/hyperdownload-0.2.0-macos-x64.zip",
+          "sha256": "685f3a6865c3c21690abf200a6d060ae229cac775ef615d35b6395d26d78c7a1",
+          "size": 6996919
+        }
+      },
+      "extension": {
+        "url": "https://github.com/gelenmedya/hyperdownload/releases/download/v0.2.1/hyperdownload-0.2.1-extension.zip",
+        "sha256": "596732d4aee175ddafb7b14421a74686f8e9f7d2b04a4cb6bfebd6679304f187",
+        "size": 24124
+      },
+      "icon": "https://raw.githubusercontent.com/gelenmedya/hyperdownload/main/assets/hyperdownload-256.png"
+    },
+    {
+      "id": "hypertask",
+      "name": "HyperTask",
+      "version": "0.3.0",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "source": "https://github.com/gelenmedya/hypertask",
+      "files": {
+        "x64": {
+          "url": "https://github.com/gelenmedya/hypertask/releases/download/v0.3.0/hypertask-0.3.0-x64.zip",
+          "sha256": "190418fbc4d6ac6d4bd418b87cf335697d1065abcaa6664b05046e606e03c321",
+          "size": 14276621
+        },
+        "arm64": {
+          "url": "https://github.com/gelenmedya/hypertask/releases/download/v0.3.0/hypertask-0.3.0-arm64.zip",
+          "sha256": "cd79106bcbdd9282978d555a3dd1aa9108d2c6abb5d2c2c060ab55d5c933969e",
+          "size": 13490761
+        }
+      },
+      "icon": "https://raw.githubusercontent.com/gelenmedya/hypertask/main/assets/hypertask-256.png"
+    },
+    {
+      "id": "hypersnip",
+      "name": "hypersnip",
+      "version": "0.1.9",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "experimental": true,
+      "source": "https://github.com/gelenmedya/hypersnip",
+      "files": {
+        "x64": {
+          "url": "https://github.com/gelenmedya/hypersnip/releases/download/v0.1.9/hypersnip-0.1.9-x64.zip",
+          "sha256": "4b3018876b2b62a1a18d0612c995bca2d67757251afbcbb1bfab914cc5e6a917",
+          "size": 13132281
+        },
+        "arm64": {
+          "url": "https://github.com/gelenmedya/hypersnip/releases/download/v0.1.9/hypersnip-0.1.9-arm64.zip",
+          "sha256": "42b64df5143b8a2304f872b36318a1d5e3b911a7ece2a88eaed0044b589dbc53",
+          "size": 12446481
+        }
+      },
+      "icon": "https://raw.githubusercontent.com/gelenmedya/hypersnip/main/assets/hypersnip-256.png",
+      "summary": "Screen snips you can mark up before you copy them: arrows, shapes, text, numbers, blur and pixelate, spotlight, crop",
+      "description": "A region, the window under the pointer or the whole screen, over every monitor. Before it is copied or saved, the snip stays editable: arrows, lines, rectangles, ellipses, text, pencil, marker, numbered markers, censoring (pixelate, blur or solid), spotlight, crop and a colour picker, with undo. The picture is drawn at the screen's real pixels and saved as PNG, JPEG or WebP. It grows from rustyfiles' built-in snip; pinning, history and text recognition come next.",
+      "usage": "Its settings (the Settings button, or Open in older rustyfiles versions) hold: where snips are saved, the format, a snip after a few seconds, a hotkey of its own, a switch that copies an area as soon as it is drawn, and what follows a snip: its notice, a Windows notification (a click on it opens the snip again) or nothing. After choosing an area, pick a tool on the bar beside it, then Copy or Save."
+    },
+    {
+      "id": "inalterm",
+      "name": "inalterm",
+      "version": "0.1.8",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "source": "https://github.com/gelenmedya/inalterm",
+      "experimental": true,
+      "files": {
+        "x64": {
+          "url": "https://github.com/gelenmedya/inalterm/releases/download/v0.1.8/inalterm-0.1.8-x64.zip",
+          "sha256": "41d9a829aaa46cf444e4943ba7f54358f1712e6b7ff391d89c7bb9fe5208a655",
+          "size": 16986362
+        },
+        "arm64": {
+          "url": "https://github.com/gelenmedya/inalterm/releases/download/v0.1.8/inalterm-0.1.8-arm64.zip",
+          "sha256": "71dc77263cfd9a9d071954ecfeda2912c9b9b9317a2c41b7d223c1183abb95dd",
+          "size": 16067783
+        }
+      },
+      "icon": "https://raw.githubusercontent.com/gelenmedya/inalterm/main/crates/inalterm/assets/icon.svg"
+    },
+    {
+      "id": "battray",
+      "name": "BatTray",
+      "version": "2.7.0",
+      "license": "MIT",
+      "by": "community",
+      "author": "MertBak",
+      "source": "https://github.com/MertBak/battray",
+      "files": {
+        "x64": {
+          "url": "https://github.com/MertBak/battray/releases/download/v2.7.0/battray-2.7.0-x64.zip",
+          "sha256": "68d1ebc3c39fab90d7622543e6b3f897bd6172b7a044c3227df2f2a54ea96a9b",
+          "size": 364366
+        }
+      },
+      "icon": "https://raw.githubusercontent.com/MertBak/battray/v2.7.0/docs/icon.png"
+    },
+    {
+      "id": "rustyeq",
+      "name": "rustyeq",
+      "version": "0.4.2",
+      "license": "MIT",
+      "by": "rustyfiles",
+      "experimental": true,
+      "source": "https://github.com/gelenmedya/rustyeq",
+      "files": {
+        "x64": {
+          "url": "https://github.com/gelenmedya/rustyeq/releases/download/v0.4.2/rustyeq-0.4.2-x64.zip",
+          "sha256": "0e3415d3bd34f51633a11fbdd421eb31253b0353ce84bce62f2e30f3fc0ecdde",
+          "size": 9815556
+        },
+        "arm64": {
+          "url": "https://github.com/gelenmedya/rustyeq/releases/download/v0.4.2/rustyeq-0.4.2-arm64.zip",
+          "sha256": "93ee2a6de7e254b070c7d408e67a336bd6eae726f964410ff54a41c89cb7420b",
+          "size": 9259886
+        }
+      },
+      "icon": "https://raw.githubusercontent.com/gelenmedya/rustyeq/v0.4.2/crates/eq-app/assets/rustyeq.ico",
+      "summary": "A tone control for all of Windows: bass, treble, width and a parametric curve, with its own audio engine",
+      "description": "Bass, treble, stereo width and as many bands on a fully parametric curve as you like, for everything Windows plays. Its own audio engine, written from scratch in Rust, runs inside Windows' audio path, so it adds no latency, and a change of tone crossfades without a click. Corrections for about 6,000 headphones (AutoEq) and 1,100 loudspeakers (spinorama.org) by name, by-ear tests for speakers and rooms, undo, and an MCP server for AI assistants. Works with Equalizer APO too, if you use it.",
+      "usage": "Open it with the Open button, then press \"Install rustyeq's engine\": Windows asks for administrator rights, and its sound stops for a moment while the audio service restarts. The engine menu (the dot in rustyeq's header) installs it on other outputs or removes it. The store updates this copy."
+    },
+    {
+      "id": "rustyisland",
+      "name": "rustyisland",
+      "version": "0.3.5",
+      "license": "MIT",
+      "by": "community",
+      "author": "CHEYCKIT",
+      "experimental": true,
+      "source": "https://github.com/CHEYCKIT/rustyisland",
+      "icon": "https://raw.githubusercontent.com/CHEYCKIT/rustyisland/main/assets/rustyisland.svg",
+      "files": {
+        "x64": {
+          "url": "https://github.com/CHEYCKIT/rustyisland/releases/download/v0.3.5/rustyisland-0.3.5-x64.zip",
+          "sha256": "0a2c1957375ba0fbff2450fbe3477e7905b04beaba7de7f874579c9d3e2a650d",
+          "size": 6619917
+        }
+      },
+      "summary": "A notch at the top of the screen: Windows notifications, music controls and a clipboard history",
+      "description": "A notch or pill at the top edge of the screen that opens when you hover it. Windows toasts appear in it, what is playing shows with play/pause, previous, next and a progress bar, and the clipboard history lives there with pins (click an entry to copy it again). It hides while a program is full screen, and optionally while a window is maximized. The clipboard history stays in memory unless you turn on keeping it, and copies that password managers mark as sensitive are never recorded. Nothing leaves the PC.",
+      "usage": "Install it, then Open it. Hover the top edge of the screen. To avoid seeing each notification twice, turn off Windows' own banners: Settings > System > Notifications. Windows asks once to let it read notifications. Settings are in %APPDATA%\\rustyisland\\settings.toml."
+    },
+    {
+      "id": "rfquickshare",
+      "name": "Quick Share",
+      "version": "0.5.0",
+      "license": "GPL-3.0-only",
+      "by": "community",
+      "author": "ilryz",
+      "experimental": true,
+      "source": "https://github.com/ilryz/rfquickshare",
+      "files": {
+        "x64": {
+          "url": "https://github.com/ilryz/rfquickshare/releases/download/v0.5.0/rfquickshare-0.5.0-x64-ci.zip",
+          "sha256": "a214f03770f6872503616c4e9f9134fee74f9726d1e0454d9db31d85598dec1b",
+          "size": 10310736
+        }
+      },
+      "summary": "Share files, folders and clipboard text with nearby Android devices on Windows 11 x64.",
+      "description": "Quick Share uses Bluetooth and mDNS to find nearby devices. Searching or receiving opens a TCP listening port, so Windows Firewall may ask you to allow access. For faster transfers, Quick Share may turn on Windows Mobile Hotspot or join your phone's Wi-Fi network. Folders become ZIP files. Receive for ten minutes or until you switch it off. Approve each incoming transfer. This experimental client is based on rquickshare. Tested locally on Windows 11 x64. Physical Android compatibility is unverified. Both programs are unsigned.",
+      "usage": "Open the panel and drop files or folders onto it, then select a nearby device. To receive, check the destination and duration in settings, switch on receiving and compare codes. Close the panel to keep receiving in the background. Stop receiving and finish transfers before updating.",
+      "icon": "https://raw.githubusercontent.com/ilryz/rfquickshare/v0.5.0/docs/icon.svg",
+      "screenshots": [
+        "https://raw.githubusercontent.com/ilryz/rfquickshare/v0.5.0/docs/panel.png",
+        "https://raw.githubusercontent.com/ilryz/rfquickshare/v0.5.0/docs/light.png",
+        "https://raw.githubusercontent.com/ilryz/rfquickshare/v0.5.0/docs/options.png",
+        "https://raw.githubusercontent.com/ilryz/rfquickshare/v0.5.0/docs/send.png"
+      ]
+    }
+  ]
+}
