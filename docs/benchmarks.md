@@ -68,3 +68,65 @@ An initial matched workload comparison on Windows 11 x64, measured December 22, 
 Average of the two successful samples per player. Working set includes shared resident pages; private commit measures committed private virtual memory, not physical RAM. GPU figures measure dedicated allocations. CPU cycles measure work rather than percent of total system utilization. This workload favors HyperMedia's memory footprint, but the other players used fewer CPU cycles and Windows Media Player used less dedicated GPU memory. Different client dimensions, driver paths, and short sample windows limit precision. No general speed, quality or battery-life conclusion is drawn.
 
 [Sanitized successful trial measurements](benchmark-2026-12-22.csv). A repeat on a verified public build, additional H.264/HEVC/AV1 and audio/image workloads, and longer runs are planned.
+
+
+## December 25, 2026 — current Rust 1.101.0 candidate validation
+
+This is a **separate development-build validation** on Windows 11 Home (26300), Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB installed RAM. Executable SHA-256 `106C89150042BE49FF9C51E3A11AD362EBE89821CBA3C3469E6597BD7C6A6B90` (87,368,192 bytes). Previous candidate5: `613235DA851DA6DC61CD040A58B3CBFA81C1E1EA99D0314CB834DFBDA30FB561`. Matched candidate5/candidate6 tests, clean isolated profiles, serial fresh processes, no experimental options enabled. Median of three completed samples per binary and workload unless noted.
+
+| Full app workload | Previous resident RAM (MiB) | Current resident RAM (MiB) | Current private working set (MiB) |
+| --- | ---: | ---: | ---: |
+| Empty Home, idle | 78.89 | 78.86 | 24.55 |
+| 1080p60 HEVC Main10 | 112.11 | 113.42 | 44.64 |
+| 4K60 HEVC Main10 | 132.22 | 133.04 | 64.26 |
+| 25 s stereo 48 kHz Ogg Opus (synthetic tones) | 101.36 | 101.50 | 30.52 |
+| 25 s stereo 48 kHz Ogg Vorbis (synthetic tones) | 101.11 | 101.05 | 30.24 |
+| Animated GIF | 89.65 | 89.99 | 35.07 |
+| Lossy 4K WebP, alpha | 137.58 | 140.96 | 82.68 |
+| Lossless WebP, alpha | 147.19 | 147.19 | 91.66 |
+
+Video sampled for eight seconds at 1231×713 client size. Both binaries delivered a median of 485 native video frames in each video case. Dedicated GPU memory was unchanged within measurement variation. Static-photo crops were identical; still/animation and exact-frame tests passed. Candidate6 full-app RAM remained close to candidate5 (the lossless WebP full-photo peak varied substantially, so we do not attribute an improvement to changes confined to thumbnails).
+
+Five gallery pairs with **seven synthetic JPG, PNG, GIF and WebP images** verified all 35/35 thumbnail results per binary. Median per-run thumbnail p50: 42.73→41.86 ms; median RAM 85.04→85.71 MiB. Three pairs with four complex JPEG XL images verified 12/12 per binary, median thumbnail time 846.40→872.92 ms. All 190 thumbnail pixel-hash/error checks passed. This is not total page-load time and not an application-to-application comparison.
+
+Raw sanitized trials: [app](candidate6-app-2026-12-25.csv), [gallery](candidate6-gallery-2026-12-25.csv), [video](candidate6-video-2026-12-25.csv). The x64 development executable is the local test build, not evidence of ARM64 hardware resource usage or GitHub CI build performance. No fresh matched cross-app tests were run against this binary.
+
+## December 24, 2026 — integrated speed test and photo workloads
+
+The integrated Settings → Advanced speed test was verified on an earlier local candidate (`F6AF9393193F1EF13ECD4971F1FEF5DC8BC19401951DF65C28435C99E9662698`). Windows 11 Home (26300), Ryzen 7 7800X3D, RTX 4070 SUPER, 32 GB installed RAM. Three verified runs per application, rotated serial order. Video is a silent synthetic 1920×1080 HEVC Main 10 60fps sample, six seconds; photo is a synthetic 1920×1080 color grid. The startup timer includes app activation and visible content detection; RAM is resident working set. These are different workloads from the six-second playback comparison already documented above.
+
+| Media | Player | Median first visible (ms) | Median RAM (MiB) |
+| --- | --- | ---: | ---: |
+| 1080p60 HEVC video | HyperMedia | 290.8 | 124.7 |
+| | VLC | 488.8 | 168.9 |
+| | Screenbox | 651.7 | 237.1 |
+| | Windows Media Player | 1383.1 | 207.7 |
+| 1920×1080 color-grid photo | HyperMedia | 342.9 | 99.8 |
+| | ImageGlass | 662.6 | 154.8 |
+| | Windows Photos | 599.8 | 177.2 |
+
+[All 21 verified trials](speed-test-2026-12-24.csv). A high Screenbox timing (2366.8 ms) is included, not dropped. Speed test opens real windows and samples memory shortly after confirming the media, not a steady-state long playback benchmark. Windows caches were not flushed.
+
+### XnView MP — static photos and gallery
+
+Separate December 24 matched test, **stable** local HyperMedia `27CF4E9F0AB9C18FDC42E5F0CB32949742660EF80980059251597CB54F7A12C7` versus XnView MP 1.12.4 portable x64. 1200×720 client, four-second static measurement, rotated serial new processes, confirmed visible image. The single stock JPEG (2000×1366) SHA-256 `A7BA90EE93EC64E08A82A144C1DD3479B8FC6AFB9AF9C5BA735764C866696574`.
+
+| Workload | HyperMedia time / resident RAM | XnView MP time / resident RAM |
+| --- | ---: | ---: |
+| Single JPEG (3 runs each) | 471 ms / 99.4 MiB | 512 ms / 74.5 MiB |
+| Same JPEG in 5-photo folder (HM filmstrip on; 3 vs 2 runs) | 474 ms / 114.8 MiB | 481 ms / 74.3 MiB |
+| 200 synthetic JPEG gallery (3 runs each) | 88.2 MiB | 117.1 MiB |
+
+[All attempted photo trials](photo-viewers-2026-12-24.csv), including one unverified five-photo XnView run excluded for incorrect rendering geometry. Gallery compares normal default layouts, which show different densities/UI functions; XnView's catalog was already warm. No reliable XnView dedicated VRAM counter. This is no general ranking; photos and gallery favor different apps.
+
+### Historical audio comparison — December 22
+
+An older local HyperMedia development binary (`4DFDDED3DDFCA3F38A89C423E64C9A1A5B2637D0CB937CEE531F609BFFFCC740`) versus VLC 3.0.24 (`63D0D02DF6E466D642B824DC66BE6B5A134BF98B26747FFAC8EC0D879DC180D7`). Actual visible full-player playback of identical local test fixtures; median of two samples, each roughly four seconds after playback proof. Memory advantage in video does not automatically carry over to audio.
+
+| Audio fixture | HyperMedia resident RAM (MiB) | VLC resident RAM (MiB) |
+| --- | ---: | ---: |
+| WAV | 99.97 | 49.21 |
+| MP3 | 100.04 | 50.72 |
+| Opus | 104.61 | 50.51 |
+
+Fixture SHA-256 WAV `F1CD97673C4B670B5BB18E9DA2BC3329C0211E2E8900D3E005D372203C038513`; MP3 `5E528F0D66FE2D775D92D71361194DFA7B8F5F5AB2460A907260E84CCF3568A1`; Opus `5F8CD6A937D447232203A6A15214A6B1AE8AE1753D055A456E51AF180183E841`. [All trials, including minimized controls](audio-playback-2026-12-22.csv). Older binary with different defaults, not a direct comparison against current candidate6. Do not use this as a current CPU, startup, or resource ranking.

@@ -65,6 +65,22 @@
 
 </details>
 
+### More media examples
+
+**1080p PNG photo** (three real launches per app, Dec 24)
+
+| Viewer | Open time | RAM |
+|---|---:|---:|
+| **HyperMedia** | **343 ms** | **100 MiB** |
+| Windows Photos | 600 ms | 177 MiB |
+| ImageGlass | 663 ms | 155 MiB |
+
+**200 JPEG photos:** HyperMedia used 88 MiB browsing the gallery; XnView MP used 117 MiB. XnView used less RAM opening a single 2000×1366 JPEG (75 vs 99 MiB). These results are from separate Dec 24 tests on earlier development builds.
+
+**Latest local build (Dec 25, Rust 1.101.0):** 4K60 HEVC playback used 133 MiB, 48 kHz Opus audio 102 MiB, and animated GIF 90 MiB. Common image thumbnails had a 42 ms median decode time across five gallery trials. These are HyperMedia-only results; matched competitor retesting is pending.
+
+[See measured runs, audio comparisons, build identities and test conditions](docs/benchmarks.md).
+
 ## What it does
 
 - **Audio.** Browse and play your local collection, with queues, playlists, shuffle, repeat and support for many audio formats.
